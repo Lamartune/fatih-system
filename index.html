@@ -1,0 +1,2633 @@
+<!DOCTYPE html>
+<!--
+  FATIH SYSTEM — ASCENSION PROTOCOL
+  "Build the Man. Level by Level."
+  Tek dosya | Vanilla JS ES6+ | localStorage kalıcılık | Backend yok
+  Saat dilimi: Europe/Istanbul | Hafta başı: Pazartesi
+-->
+<html lang="tr" data-motion="full">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FATIH SYSTEM — Ascension Protocol</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Orbitron:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<!-- PWA: kurulabilirlik + iOS ana ekran -->
+<link rel="manifest" href="./manifest.webmanifest" />
+<meta name="theme-color" content="#070A10" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="FATIH SYSTEM" />
+<link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+<link rel="icon" type="image/png" href="./favicon.png" />
+<style>
+/* ============================================================
+   0. DEĞİŞKENLER (CSS Custom Properties)
+   ============================================================ */
+:root{
+  --bg:#070A10;
+  --surface:#0D111B;
+  --elevated:#121827;
+  --border:rgba(148,163,184,.16);
+  --border-strong:rgba(148,163,184,.28);
+  --primary:#6D5DFC;
+  --primary-soft:rgba(109,93,252,.14);
+  --secondary:#22D3EE;
+  --gold:#D8B66A;
+  --success:#22C55E;
+  --warning:#F59E0B;
+  --danger:#EF4444;
+  --text:#F8FAFC;
+  --text-2:#94A3B8;
+  --text-muted:#64748B;
+
+  --font-display:"Cinzel",Georgia,serif;
+  --font-tech:"Orbitron","Inter",sans-serif;
+  --font-body:"Inter","Segoe UI",system-ui,sans-serif;
+
+  --radius:14px;
+  --radius-sm:10px;
+  --radius-lg:20px;
+  --shadow:0 10px 30px -12px rgba(0,0,0,.7);
+  --shadow-lg:0 24px 60px -18px rgba(0,0,0,.85);
+  --sidebar-w:248px;
+  --sidebar-w-collapsed:74px;
+  --topbar-h:66px;
+  --ease:cubic-bezier(.22,.61,.36,1);
+}
+
+/* Nadirlik / zorluk renkleri */
+.rar-common{--rar:#94A3B8}
+.rar-rare{--rar:#22D3EE}
+.rar-epic{--rar:#6D5DFC}
+.rar-legendary{--rar:#D8B66A}
+.rar-mythic{--rar:#EF4444}
+
+/* ============================================================
+   1. BASE
+   ============================================================ */
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:var(--font-body);
+  background:var(--bg);
+  color:var(--text);
+  font-size:14px;
+  line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+  overflow:hidden;
+}
+/* Arka plan dijital doku + enerji akışı */
+body::before{
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(900px 500px at 78% -8%, rgba(109,93,252,.10), transparent 60%),
+    radial-gradient(700px 400px at 0% 100%, rgba(34,211,238,.06), transparent 55%),
+    linear-gradient(rgba(148,163,184,.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148,163,184,.035) 1px, transparent 1px);
+  background-size:auto,auto,44px 44px,44px 44px;
+}
+button,input,select,textarea{font-family:inherit;color:inherit}
+button{cursor:pointer;border:none;background:none}
+a{color:inherit;text-decoration:none}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:rgba(148,163,184,.18);border-radius:8px}
+::-webkit-scrollbar-thumb:hover{background:rgba(148,163,184,.3)}
+:focus-visible{outline:2px solid var(--secondary);outline-offset:2px;border-radius:6px}
+
+/* ============================================================
+   2. APP LAYOUT
+   ============================================================ */
+.app{position:relative;z-index:1;display:flex;height:100vh;height:100dvh;width:100%;overflow-x:hidden}
+
+/* ---- Sidebar ---- */
+.sidebar{
+  width:var(--sidebar-w);flex-shrink:0;height:100%;
+  background:linear-gradient(180deg,rgba(13,17,27,.96),rgba(7,10,16,.98));
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;
+  transition:width .3s var(--ease);
+  z-index:60;
+}
+.app.collapsed .sidebar{width:var(--sidebar-w-collapsed)}
+.brand{
+  display:flex;align-items:center;gap:12px;
+  padding:18px 18px 16px;border-bottom:1px solid var(--border);
+  min-height:var(--topbar-h);
+}
+.brand .sigil{
+  width:38px;height:38px;flex-shrink:0;display:grid;place-items:center;
+  border:1px solid var(--gold);border-radius:11px;
+  background:radial-gradient(circle at 50% 30%,rgba(216,182,106,.22),transparent 70%);
+  color:var(--gold);font-family:var(--font-display);font-weight:700;font-size:18px;
+}
+.brand .b-txt{overflow:hidden;white-space:nowrap}
+.brand .b-txt b{font-family:var(--font-display);letter-spacing:.06em;font-size:14px;display:block}
+.brand .b-txt span{font-size:10px;color:var(--text-muted);letter-spacing:.18em;text-transform:uppercase}
+.app.collapsed .brand .b-txt{display:none}
+
+.nav{flex:1;overflow-y:auto;padding:12px 10px;display:flex;flex-direction:column;gap:3px}
+.nav-item{
+  position:relative;display:flex;align-items:center;gap:12px;
+  padding:10px 12px;border-radius:var(--radius-sm);
+  color:var(--text-2);font-weight:500;font-size:13.5px;white-space:nowrap;
+  transition:background .18s,color .18s;
+}
+.nav-item svg{width:19px;height:19px;flex-shrink:0}
+.nav-item:hover{background:rgba(148,163,184,.06);color:var(--text)}
+.nav-item.active{background:var(--primary-soft);color:var(--text)}
+.nav-item.active::before{
+  content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;
+  border-radius:3px;background:linear-gradient(var(--primary),var(--secondary));
+  box-shadow:0 0 10px rgba(109,93,252,.7);
+}
+.nav-item .n-label{overflow:hidden}
+.app.collapsed .nav-item .n-label{display:none}
+.app.collapsed .nav-item{justify-content:center;padding:11px}
+.nav-foot{padding:10px;border-top:1px solid var(--border)}
+.collapse-btn{
+  width:100%;display:flex;align-items:center;gap:10px;justify-content:center;
+  padding:9px;border:1px solid var(--border);border-radius:var(--radius-sm);
+  color:var(--text-2);font-size:12px;transition:.18s;
+}
+.collapse-btn:hover{background:rgba(148,163,184,.06);color:var(--text)}
+
+/* ---- Main + Topbar ---- */
+.main{flex:1;display:flex;flex-direction:column;min-width:0;height:100%}
+.topbar{
+  height:var(--topbar-h);flex-shrink:0;
+  display:flex;align-items:center;gap:16px;
+  padding:0 20px;border-bottom:1px solid var(--border);
+  background:rgba(13,17,27,.7);backdrop-filter:blur(12px);
+}
+.hamburger{display:none;width:40px;height:40px;border-radius:10px;border:1px solid var(--border);align-items:center;justify-content:center;color:var(--text)}
+.search-wrap{position:relative;flex:1;max-width:340px}
+.search-wrap svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--text-muted)}
+.search-wrap input{
+  width:100%;padding:9px 12px 9px 36px;border-radius:10px;
+  background:var(--elevated);border:1px solid var(--border);color:var(--text);font-size:13px;
+}
+.search-wrap input::placeholder{color:var(--text-muted)}
+.top-spacer{flex:1}
+.top-chips{display:flex;align-items:center;gap:10px}
+.tchip{
+  display:flex;flex-direction:column;align-items:center;line-height:1.1;
+  padding:5px 12px;border:1px solid var(--border);border-radius:10px;background:var(--elevated);min-width:60px;
+}
+.tchip b{font-family:var(--font-tech);font-size:14px;color:var(--text)}
+.tchip.gold b{color:var(--gold)}
+.tchip.streak b{color:var(--warning)}
+.tchip span{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted)}
+.top-date{font-size:12px;color:var(--text-2);text-align:right;line-height:1.3}
+.top-date b{display:block;color:var(--text);font-size:12.5px}
+.icon-btn{
+  width:40px;height:40px;border-radius:10px;border:1px solid var(--border);
+  display:grid;place-items:center;color:var(--text-2);background:var(--elevated);transition:.18s;position:relative;
+}
+.icon-btn:hover{color:var(--text);border-color:var(--border-strong)}
+.icon-btn svg{width:18px;height:18px}
+.icon-btn.accent{border-color:rgba(109,93,252,.5);color:#c7c0ff}
+.notif-dot{position:absolute;top:7px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--danger);border:2px solid var(--surface)}
+
+/* Sistem mesajı şeridi */
+.sys-msg{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--text-2);max-width:230px}
+.sys-msg .dot{width:7px;height:7px;border-radius:50%;background:var(--secondary);box-shadow:0 0 8px var(--secondary);flex-shrink:0}
+
+/* ---- Views ---- */
+.content{flex:1;overflow-y:auto;padding:24px;position:relative}
+.view{display:none;animation:viewIn .4s var(--ease)}
+.view.active{display:block}
+@keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.view-head{margin-bottom:20px;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.view-head h1{font-family:var(--font-display);font-size:24px;letter-spacing:.04em;font-weight:600}
+.view-head p{color:var(--text-2);font-size:13px;margin-top:4px}
+.view-head .vh-actions{display:flex;gap:10px;flex-wrap:wrap}
+
+/* ============================================================
+   3. GENERIC COMPONENTS
+   ============================================================ */
+.grid{display:grid;gap:16px}
+.g-2{grid-template-columns:repeat(2,1fr)}
+.g-3{grid-template-columns:repeat(3,1fr)}
+.g-4{grid-template-columns:repeat(4,1fr)}
+.g-auto{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.span-2{grid-column:span 2}
+
+.card{
+  background:linear-gradient(160deg,rgba(18,24,39,.9),rgba(13,17,27,.9));
+  border:1px solid var(--border);border-radius:var(--radius);padding:18px;
+  position:relative;transition:transform .2s var(--ease),border-color .2s;
+}
+.card.hoverable:hover{transform:translateY(-3px);border-color:var(--border-strong)}
+.card-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.card-title h3{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-2);font-weight:600}
+.card-title .ct-ico{color:var(--primary)}
+.muted{color:var(--text-muted)}
+.sub{color:var(--text-2);font-size:12.5px}
+.tech{font-family:var(--font-tech)}
+
+/* Butonlar */
+.btn{
+  display:inline-flex;align-items:center;gap:8px;justify-content:center;
+  padding:9px 16px;border-radius:10px;font-weight:600;font-size:13px;
+  border:1px solid var(--border);background:var(--elevated);color:var(--text);
+  transition:transform .12s,background .18s,border-color .18s;white-space:nowrap;
+}
+.btn svg{width:16px;height:16px}
+.btn:hover{border-color:var(--border-strong)}
+.btn:active{transform:scale(.96)}
+.btn-primary{
+  background:linear-gradient(135deg,var(--primary),#5847e0);border-color:transparent;
+  box-shadow:0 8px 22px -10px rgba(109,93,252,.8);
+}
+.btn-primary:hover{filter:brightness(1.08)}
+.btn-gold{background:linear-gradient(135deg,#d8b66a,#b8934a);border-color:transparent;color:#1a140a}
+.btn-ghost{background:transparent}
+.btn-danger{background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.4);color:#fca5a5}
+.btn-sm{padding:6px 11px;font-size:12px;border-radius:9px}
+.btn-block{width:100%}
+
+/* Chip / badge */
+.chip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid var(--border);color:var(--text-2)}
+.chip.on{background:var(--primary-soft);border-color:rgba(109,93,252,.4);color:#c7c0ff}
+.diff-easy{color:#86efac;border-color:rgba(34,197,94,.4)}
+.diff-normal{color:#7dd3fc;border-color:rgba(34,211,238,.4)}
+.diff-hard{color:#fcd34d;border-color:rgba(245,158,11,.4)}
+.diff-elite{color:#c4b5fd;border-color:rgba(109,93,252,.5)}
+.diff-boss{color:#fca5a5;border-color:rgba(239,68,68,.5)}
+.diff-legendary{color:var(--gold);border-color:rgba(216,182,106,.5)}
+.pill-xp{font-family:var(--font-tech);font-size:11px;color:var(--gold);background:rgba(216,182,106,.1);border:1px solid rgba(216,182,106,.3);padding:2px 8px;border-radius:8px}
+
+/* Progress bar */
+.pbar{height:8px;border-radius:6px;background:rgba(148,163,184,.12);overflow:hidden}
+.pbar>span{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--primary),var(--secondary));transition:width .8s var(--ease)}
+.pbar.gold>span{background:linear-gradient(90deg,var(--gold),#f0d89a)}
+.pbar.green>span{background:linear-gradient(90deg,#16a34a,#4ade80)}
+
+/* Empty state */
+.empty{text-align:center;padding:34px 20px;color:var(--text-muted)}
+.empty svg{width:40px;height:40px;opacity:.5;margin-bottom:10px}
+.empty p{font-size:13px}
+
+/* Tablo */
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;padding:9px 10px;color:var(--text-muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid var(--border)}
+.tbl td{padding:10px;border-bottom:1px solid var(--border)}
+.tbl tr:last-child td{border-bottom:none}
+
+/* ============================================================
+   4. STATUS WINDOW (imza öğesi)
+   ============================================================ */
+.status-window{
+  border:1px solid var(--border-strong);border-radius:var(--radius-lg);
+  background:
+    radial-gradient(600px 300px at 85% 0%,rgba(109,93,252,.18),transparent 60%),
+    linear-gradient(150deg,rgba(18,24,39,.95),rgba(7,10,16,.97));
+  padding:24px;position:relative;overflow:hidden;
+}
+.status-window::after{
+  content:"";position:absolute;top:0;left:-30%;width:60%;height:2px;
+  background:linear-gradient(90deg,transparent,var(--secondary),transparent);
+  animation:scan 5.5s linear infinite;opacity:.5;
+}
+@keyframes scan{0%{left:-40%}100%{left:120%}}
+.sw-top{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.rank-sigil{
+  width:88px;height:88px;flex-shrink:0;display:grid;place-items:center;position:relative;
+  border-radius:20px;border:1.5px solid var(--gold);
+  background:radial-gradient(circle at 50% 35%,rgba(216,182,106,.25),rgba(7,10,16,.6));
+}
+.rank-sigil b{font-family:var(--font-display);font-size:30px;color:var(--gold);line-height:1}
+.rank-sigil span{position:absolute;bottom:9px;font-size:8px;letter-spacing:.24em;color:var(--text-2);text-transform:uppercase}
+.sw-id h2{font-family:var(--font-display);font-size:28px;letter-spacing:.1em}
+.sw-id .rank-line{color:var(--gold);font-family:var(--font-tech);font-size:13px;letter-spacing:.14em;margin-top:2px}
+.sw-id .lv-line{color:var(--text-2);font-size:12.5px;margin-top:6px}
+.sw-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:22px}
+.swm{border:1px solid var(--border);border-radius:12px;padding:12px;background:rgba(7,10,16,.4)}
+.swm .k{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--text-muted)}
+.swm .v{font-family:var(--font-tech);font-size:22px;margin-top:4px}
+.swm .v.g{color:var(--gold)}.swm .v.c{color:var(--secondary)}.swm .v.w{color:var(--warning)}
+.xp-track{margin-top:20px}
+.xp-track .lbl{display:flex;justify-content:space-between;font-size:11.5px;color:var(--text-2);margin-bottom:6px}
+.xp-track .lbl b{color:var(--gold);font-family:var(--font-tech)}
+
+/* ============================================================
+   5. STAT SATIRLARI
+   ============================================================ */
+.stat{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--border);position:relative;cursor:pointer}
+.stat:last-child{border-bottom:none}
+.stat .s-ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--primary-soft);color:#c7c0ff;flex-shrink:0}
+.stat .s-ico svg{width:17px;height:17px}
+.stat .s-main{flex:1;min-width:0}
+.stat .s-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px}
+.stat .s-name{font-size:13px;font-weight:600}
+.stat .s-val{font-family:var(--font-tech);font-size:14px}
+.stat .s-delta{font-size:10.5px;margin-left:6px}
+.up{color:var(--success)}.down{color:var(--danger)}.flat{color:var(--text-muted)}
+.stat .tip{
+  position:absolute;left:46px;bottom:calc(100% - 4px);z-index:20;width:220px;
+  background:var(--elevated);border:1px solid var(--border-strong);border-radius:10px;
+  padding:10px 12px;font-size:11.5px;color:var(--text-2);box-shadow:var(--shadow);
+  opacity:0;visibility:hidden;transform:translateY(6px);transition:.18s;pointer-events:none;
+}
+.stat:hover .tip{opacity:1;visibility:visible;transform:none}
+.tip b{color:var(--text);display:block;margin-bottom:3px}
+
+/* Progress ring */
+.ring-wrap{display:flex;flex-direction:column;align-items:center;gap:8px}
+.ring{position:relative;width:150px;height:150px}
+.ring svg{transform:rotate(-90deg)}
+.ring .r-center{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.ring .r-center b{font-family:var(--font-tech);font-size:30px;display:block}
+.ring .r-center span{font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.1em}
+
+/* ============================================================
+   6. QUEST / GÖREV
+   ============================================================ */
+.quest{
+  display:flex;align-items:flex-start;gap:12px;padding:13px 14px;
+  border:1px solid var(--border);border-radius:12px;background:var(--surface);
+  transition:border-color .18s,transform .18s;margin-bottom:9px;
+}
+.quest.hoverable:hover{border-color:var(--border-strong)}
+.quest.done{opacity:.55}
+.quest.done .q-title{text-decoration:line-through}
+.q-check{
+  width:24px;height:24px;flex-shrink:0;border-radius:7px;border:2px solid var(--border-strong);
+  display:grid;place-items:center;transition:.18s;margin-top:1px;
+}
+.q-check:hover{border-color:var(--primary)}
+.q-check.on{background:linear-gradient(135deg,var(--success),#16a34a);border-color:transparent}
+.q-check svg{width:14px;height:14px;color:#fff;opacity:0;transform:scale(.4);transition:.2s}
+.q-check.on svg{opacity:1;transform:none}
+.q-body{flex:1;min-width:0}
+.q-title{font-weight:600;font-size:13.5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.q-desc{color:var(--text-2);font-size:12px;margin-top:3px}
+.q-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:8px}
+.q-actions{display:flex;gap:6px;flex-shrink:0}
+.q-actions button{width:30px;height:30px;border-radius:8px;border:1px solid var(--border);display:grid;place-items:center;color:var(--text-muted)}
+.q-actions button:hover{color:var(--text);border-color:var(--border-strong)}
+.q-actions svg{width:15px;height:15px}
+@keyframes xpPop{0%{transform:translateY(0) scale(.8);opacity:0}30%{opacity:1}100%{transform:translateY(-34px) scale(1.1);opacity:0}}
+.xp-float{position:fixed;z-index:400;font-family:var(--font-tech);font-weight:700;color:var(--gold);pointer-events:none;animation:xpPop 1s var(--ease) forwards;text-shadow:0 0 10px rgba(216,182,106,.8)}
+
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center}
+.seg{display:flex;border:1px solid var(--border);border-radius:10px;overflow-x:auto;overflow-y:hidden;max-width:100%;min-width:0;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.seg::-webkit-scrollbar{display:none}
+.seg button{padding:7px 13px;font-size:12px;color:var(--text-2);font-weight:600;flex:0 0 auto;white-space:nowrap}
+.seg button.on{background:var(--primary-soft);color:#c7c0ff}
+
+/* ============================================================
+   7. CHECKLIST
+   ============================================================ */
+.checks{display:grid;gap:8px}
+.chk{
+  display:flex;align-items:center;gap:11px;padding:10px 12px;border:1px solid var(--border);
+  border-radius:11px;background:var(--surface);transition:.15s;
+}
+.chk:hover{border-color:var(--border-strong)}
+.chk .box{width:22px;height:22px;border-radius:6px;border:2px solid var(--border-strong);display:grid;place-items:center;flex-shrink:0;transition:.15s}
+.chk .box svg{width:13px;height:13px;color:#fff;opacity:0;transition:.15s}
+.chk.on .box{background:var(--success);border-color:transparent}
+.chk.on .box svg{opacity:1}
+.chk.on span{color:var(--text-muted);text-decoration:line-through}
+.chk span{font-size:13px;flex:1}
+
+/* ============================================================
+   8. MODALS
+   ============================================================ */
+.overlay{
+  position:fixed;inset:0;z-index:200;background:rgba(4,6,11,.72);backdrop-filter:blur(6px);
+  display:flex;align-items:center;justify-content:center;padding:20px;
+  opacity:0;visibility:hidden;transition:.22s;
+}
+.overlay.open{opacity:1;visibility:visible}
+.modal{
+  width:100%;max-width:560px;max-height:90vh;overflow-y:auto;
+  background:linear-gradient(160deg,var(--elevated),var(--surface));
+  border:1px solid var(--border-strong);border-radius:var(--radius-lg);
+  box-shadow:var(--shadow-lg);transform:translateY(16px) scale(.98);transition:.24s var(--ease);
+}
+.overlay.open .modal{transform:none}
+.modal.lg{max-width:760px}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px;border-bottom:1px solid var(--border)}
+.modal-head h3{font-family:var(--font-display);font-size:17px;letter-spacing:.04em}
+.modal-body{padding:20px}
+.modal-foot{padding:14px 20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px}
+.x-btn{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:var(--text-2)}
+.x-btn:hover{background:rgba(148,163,184,.1);color:var(--text)}
+
+/* Form alanları */
+.field{margin-bottom:14px}
+.field>label{display:block;font-size:12px;color:var(--text-2);margin-bottom:6px;font-weight:600}
+.field input[type=text],.field input[type=number],.field input[type=date],
+.field input[type=time],.field select,.field textarea{
+  width:100%;padding:10px 12px;border-radius:10px;background:var(--surface);
+  border:1px solid var(--border);color:var(--text);font-size:13px;transition:.15s;
+}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--primary);outline:none}
+.field textarea{resize:vertical;min-height:70px}
+.field input[type=range]{width:100%}
+.field .range-val{float:right;font-family:var(--font-tech);color:var(--secondary)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.field-check{display:flex;align-items:center;gap:9px;cursor:pointer;font-size:13px;color:var(--text-2)}
+.field-check input{width:18px;height:18px;accent-color:var(--primary)}
+
+/* ============================================================
+   9. TOAST
+   ============================================================ */
+.toast-wrap{position:fixed;bottom:22px;right:22px;z-index:500;display:flex;flex-direction:column;gap:10px;max-width:340px}
+.toast{
+  display:flex;align-items:flex-start;gap:11px;padding:13px 15px;border-radius:12px;
+  background:linear-gradient(150deg,var(--elevated),var(--surface));border:1px solid var(--border-strong);
+  box-shadow:var(--shadow);animation:toastIn .3s var(--ease);position:relative;overflow:hidden;
+}
+.toast::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--primary)}
+.toast.success::before{background:var(--success)}
+.toast.warn::before{background:var(--warning)}
+.toast.danger::before{background:var(--danger)}
+.toast.gold::before{background:var(--gold)}
+.toast .t-ico{width:22px;height:22px;flex-shrink:0;color:var(--primary)}
+.toast.success .t-ico{color:var(--success)}.toast.gold .t-ico{color:var(--gold)}.toast.warn .t-ico{color:var(--warning)}
+.toast .t-txt b{display:block;font-size:13px;margin-bottom:2px}
+.toast .t-txt span{font-size:12px;color:var(--text-2)}
+@keyframes toastIn{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
+.toast.out{animation:toastOut .3s var(--ease) forwards}
+@keyframes toastOut{to{transform:translateX(40px);opacity:0}}
+
+/* ============================================================
+   10. LEVEL UP / RANK UP MODAL
+   ============================================================ */
+.celebrate{max-width:460px;text-align:center;overflow:hidden;position:relative}
+.celebrate .cel-glow{
+  position:absolute;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(circle at 50% 20%,rgba(216,182,106,.28),transparent 60%);
+}
+.cel-body{position:relative;z-index:1;padding:34px 26px}
+.cel-body .eyebrow{font-family:var(--font-tech);letter-spacing:.3em;font-size:11px;color:var(--secondary);text-transform:uppercase}
+.cel-body .big{font-family:var(--font-display);font-size:46px;color:var(--gold);margin:8px 0;text-shadow:0 0 30px rgba(216,182,106,.5)}
+.cel-body .big.rank{font-size:64px}
+.cel-body .cel-msg{color:var(--text-2);font-size:13.5px;max-width:320px;margin:0 auto 8px;line-height:1.6}
+.cel-lines{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.cel-lines i{position:absolute;left:50%;top:50%;width:2px;height:120%;background:linear-gradient(transparent,rgba(109,93,252,.4),transparent);transform-origin:top center;animation:rayspin 8s linear infinite}
+@keyframes rayspin{to{transform:rotate(360deg)}}
+
+/* ============================================================
+   11. ÖZEL KARTLAR (skill/hobby/boss/achievement/roadmap)
+   ============================================================ */
+.stree{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.skill-node{border:1px solid var(--border);border-radius:12px;padding:14px;background:var(--surface);transition:.18s}
+.skill-node:hover{border-color:var(--border-strong)}
+.skill-node .sn-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.skill-node b{font-size:13.5px}
+.sn-lv{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--secondary)}
+
+.hobby-card,.boss-card{border:1px solid var(--border);border-radius:14px;background:var(--surface);padding:16px;transition:.18s}
+.hobby-card:hover,.boss-card:hover{border-color:var(--border-strong);transform:translateY(-2px)}
+.boss-card{border-color:rgba(239,68,68,.28);background:linear-gradient(160deg,rgba(30,16,20,.5),var(--surface))}
+.boss-card.done{border-color:rgba(34,197,94,.4)}
+.boss-card .b-head{display:flex;justify-content:space-between;gap:10px;margin-bottom:6px}
+.boss-card h4{font-family:var(--font-display);font-size:15px}
+.subtasks{margin-top:12px;display:grid;gap:6px}
+.subtask{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-2)}
+.subtask .sbox{width:16px;height:16px;border-radius:5px;border:1.5px solid var(--border-strong);display:grid;place-items:center;flex-shrink:0}
+.subtask.on .sbox{background:var(--success);border-color:transparent}
+.subtask.on .sbox svg{width:10px;height:10px;color:#fff}
+.subtask.on span{text-decoration:line-through;color:var(--text-muted)}
+
+.ach-card{border:1px solid var(--border);border-radius:14px;padding:16px;background:var(--surface);text-align:center;position:relative;transition:.18s;border-top:2px solid var(--rar,#94A3B8)}
+.ach-card.locked{opacity:.5}
+.ach-card .a-ico{width:48px;height:48px;margin:0 auto 10px;border-radius:12px;display:grid;place-items:center;background:rgba(148,163,184,.08);color:var(--rar)}
+.ach-card.locked .a-ico{filter:grayscale(1)}
+.ach-card b{font-size:13px;display:block}
+.ach-card .a-desc{font-size:11.5px;color:var(--text-2);margin:5px 0 8px;min-height:30px}
+.ach-card .a-rar{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--rar)}
+
+/* Roadmap timeline */
+.timeline{position:relative;padding-left:26px}
+.timeline::before{content:"";position:absolute;left:8px;top:4px;bottom:4px;width:2px;background:linear-gradient(var(--primary),var(--secondary))}
+.tl-item{position:relative;margin-bottom:14px;border:1px solid var(--border);border-radius:12px;padding:13px 15px;background:var(--surface)}
+.tl-item::before{content:"";position:absolute;left:-22px;top:16px;width:11px;height:11px;border-radius:50%;background:var(--primary);border:2px solid var(--bg);box-shadow:0 0 8px var(--primary)}
+.tl-item.done::before{background:var(--success)}
+.tl-item .tl-txt{flex:1}
+.tl-item.done .tl-txt{color:var(--text-muted);text-decoration:line-through}
+.tl-row{display:flex;align-items:center;gap:10px}
+
+/* Income engine */
+.engine{border:1px solid var(--border);border-radius:14px;padding:16px;background:var(--surface)}
+.engine .e-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.kv{display:flex;justify-content:space-between;font-size:12.5px;padding:5px 0;border-bottom:1px solid var(--border)}
+.kv:last-child{border-bottom:none}.kv .k{color:var(--text-2)}.kv .v{font-weight:600}
+
+/* Mini SVG chart */
+.chart-box{width:100%;overflow:hidden}
+.chart-box svg{width:100%;display:block}
+.chart-tip{position:fixed;z-index:300;background:var(--elevated);border:1px solid var(--border-strong);border-radius:8px;padding:6px 10px;font-size:11.5px;pointer-events:none;box-shadow:var(--shadow);opacity:0;transition:opacity .1s;white-space:nowrap}
+
+/* Recipe mastery */
+.rec-star{display:inline-flex;gap:2px}
+.rec-star i{width:9px;height:9px;border-radius:2px;background:rgba(148,163,184,.2)}
+.rec-star i.on{background:var(--gold)}
+
+/* Bottom nav (mobil) */
+.bottom-nav{display:none}
+
+/* ============================================================
+   12. RESPONSIVE
+   ============================================================ */
+@media(max-width:1024px){
+  .g-4{grid-template-columns:repeat(2,1fr)}
+  .g-3{grid-template-columns:repeat(2,1fr)}
+  .sw-metrics{grid-template-columns:repeat(2,1fr)}
+  :root{--sidebar-w:210px}
+  .top-chips .tchip:nth-child(n+4){display:none}
+}
+@media(max-width:768px){
+  .content{padding:16px 14px 86px;overflow-x:hidden} /* yatay taşma güvenlik ağı */
+  .hamburger{display:grid}
+  .sidebar{position:fixed;left:0;top:0;bottom:0;transform:translateX(-105%);width:min(84vw,288px)!important;box-shadow:var(--shadow-lg)}
+  .app.nav-open .sidebar{transform:none}
+  .app.collapsed .sidebar{width:min(84vw,288px)!important}
+  .app.collapsed .nav-item .n-label,.app.collapsed .brand .b-txt{display:flex}
+  .nav-backdrop{display:none;position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.55)}
+  .app.nav-open .nav-backdrop{display:block}
+  /* Küçük kart gridleri 2 sütun kalsın; büyük panel gridleri tek sütun */
+  .g-4{grid-template-columns:repeat(2,1fr)}
+  .g-2,.g-3,.g-auto,.span-2{grid-template-columns:1fr;grid-column:auto}
+  .sw-metrics{grid-template-columns:repeat(2,1fr);gap:8px}
+  .swm .v{font-size:19px}
+  .sw-id h2{font-size:24px}
+  .rank-sigil{width:74px;height:74px}
+  .rank-sigil b{font-size:26px}
+  .search-wrap{max-width:none;min-width:0}
+  .top-chips,.top-date,.sys-msg{display:none}
+  .topbar{gap:10px;padding:0 12px}
+  .form-row,.form-row-3{grid-template-columns:1fr}
+  /* Başlık + aksiyonlar dikey yığılsın, butonlar satırı paylaşsın */
+  .view-head{flex-direction:column;align-items:stretch;gap:12px}
+  .view-head h1{font-size:20px}
+  .vh-actions{width:100%}
+  .vh-actions .btn{flex:1 1 auto;justify-content:center}
+  /* iOS odak zoom'unu engelle: girişler >=16px */
+  .field input,.field select,.field textarea,.search-wrap input,#view-weekly input,#shopInput{font-size:16px!important}
+  /* Dokunma hedeflerini büyüt */
+  .q-actions button{width:38px;height:38px}
+  .q-check{width:30px;height:30px}
+  .stat{padding:12px 0}
+  .stat .tip{display:none} /* mobilde hover yok; detay için karta dokun (modal açılır) */
+  /* Tablolar daha sıkı */
+  .tbl th,.tbl td{padding:8px 7px;font-size:12px}
+  /* Alt navigasyon */
+  .bottom-nav{
+    display:flex;position:fixed;left:0;right:0;bottom:0;z-index:70;
+    height:calc(60px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);
+    background:rgba(13,17,27,.97);backdrop-filter:blur(12px);border-top:1px solid var(--border);
+    justify-content:space-around;align-items:center;
+  }
+  .bottom-nav button{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--text-muted);font-size:9.5px;flex:1;padding:8px 0;min-height:48px;justify-content:center}
+  .bottom-nav button svg{width:21px;height:21px}
+  .bottom-nav button.on{color:var(--primary)}
+  /* Toast alt-nav'ın üstünde */
+  .toast-wrap{bottom:calc(74px + env(safe-area-inset-bottom));right:12px;left:12px;max-width:none}
+  /* Modal = bottom sheet, dinamik yükseklik */
+  .overlay{align-items:flex-end;padding:0}
+  .modal{max-width:none;border-radius:20px 20px 0 0;max-height:88vh;max-height:88dvh}
+  .modal.lg{max-width:none}
+  .celebrate{max-width:none}
+  .cel-body .big.rank{font-size:52px}
+  .ring{width:132px;height:132px}
+}
+/* Çok dar ekranlar (≤380px) */
+@media(max-width:380px){
+  .g-4{grid-template-columns:1fr}
+  .vh-actions .btn{font-size:12px;padding:9px 10px}
+  .swm .k{font-size:9px}
+}
+
+/* Reduced motion */
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+html[data-motion="off"] *{animation:none!important}
+html[data-motion="off"] .status-window::after,html[data-motion="off"] .cel-lines{display:none}
+html[data-motion="reduced"] .status-window::after{display:none}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="nav-backdrop" id="navBackdrop"></div>
+</div>
+
+<!-- Toast & modal kapsayıcıları JS tarafından doldurulur -->
+<div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+<div class="overlay" id="overlay" role="dialog" aria-modal="true"></div>
+<div class="chart-tip" id="chartTip"></div>
+
+<script>
+/* ============================================================================
+   FATIH SYSTEM — ASCENSION PROTOCOL  (app.js gömülü)
+   Bölüm A: Config · İkonlar · State · localStorage · Yardımcı fonksiyonlar
+   ============================================================================ */
+"use strict";
+
+/* ---------- 1. CONFIG (sabit sayılar tek yerde) ---------- */
+const CONFIG = {
+  STORAGE_KEY: "fatih_ascension_v1",
+  TZ: "Europe/Istanbul",
+  XP: { easy:10, normal:25, hard:50, elite:100, boss:250, legendary:500 },
+  DIFF_LABEL: { easy:"Easy", normal:"Normal", hard:"Hard", elite:"Elite", boss:"Boss", legendary:"Legendary" },
+  LEVEL_BASE: 100,
+  LEVEL_EXP: 1.35,
+  RECOVERY_MAX: 1,
+  // Rank eşikleri: [minLevel, kod, etiket]
+  RANKS: [
+    [1,"E","E Rank"],[10,"D","D Rank"],[20,"C","C Rank"],[35,"B","B Rank"],
+    [50,"A","A Rank"],[70,"S","S Rank"],[90,"S+","S+ Rank"],[100,"M","Monarch Rank"]
+  ],
+  // 10 ana stat: [anahtar, ad, ikon]
+  STAT_DEFS: [
+    ["strength","Strength","flame"],["physique","Physique","body"],["vitality","Vitality","heart"],
+    ["discipline","Discipline","shield"],["intelligence","Intelligence","brain"],["career","Career","code"],
+    ["wealth","Wealth","coin"],["charisma","Charisma","spark"],["relationship","Relationship","link"],
+    ["lifestyle","Lifestyle","gem"]
+  ],
+  // Görev kategorisi -> etkilediği statlar (dinamik stat motoru)
+  CAT_STATS: {
+    body:["strength","physique","discipline"], nutrition:["physique","vitality"],
+    mind:["intelligence","discipline"], career:["career","intelligence"],
+    wealth:["wealth","discipline"], relationship:["relationship","lifestyle"],
+    social:["charisma","lifestyle"], home:["discipline","lifestyle"],
+    hobby:["charisma","lifestyle"], gentleman:["charisma","lifestyle"],
+    discipline:["discipline","vitality"], general:["discipline"]
+  },
+  CATEGORIES: [
+    ["body","Body"],["nutrition","Nutrition"],["mind","Mind"],["career","Career"],
+    ["wealth","Wealth"],["relationship","Relationship"],["social","Social"],["home","Home"],
+    ["hobby","Hobby"],["gentleman","Gentleman"],["discipline","Discipline"],["general","Genel"]
+  ]
+};
+
+/* ---------- 2. İKONLAR (inline SVG — harici bağımlılık yok) ---------- */
+const P = (d)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const ICONS = {
+  command:P('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'),
+  quest:P('<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'),
+  week:P('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>'),
+  body:P('<circle cx="12" cy="5" r="2.5"/><path d="M12 8v7M8 11h8M9 21l3-6 3 6"/>'),
+  nutrition:P('<path d="M6 3v6a3 3 0 0 0 6 0V3M9 3v18M18 3c-2 0-3 2-3 5s1 5 3 5v8"/>'),
+  mind:P('<path d="M4 6a2 2 0 0 1 2-2h12v16H6a2 2 0 0 1-2-2z"/><path d="M8 4v16"/>'),
+  career:P('<path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/>'),
+  wealth:P('<circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5c0-1 1-1.5 2.5-1.5s2.5.7 2.5 1.7c0 2.3-5 1-5 3.6 0 1 1 1.7 2.5 1.7s2.5-.5 2.5-1.5"/>'),
+  hobby:P('<path d="M14.5 4l5.5 5.5L9.5 20 4 20l0-5.5z"/><path d="M12 6.5l5.5 5.5"/>'),
+  relationship:P('<path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 0 0-7.1 7.1L12 21l8.8-8.3a5 5 0 0 0 0-7.1z"/>'),
+  social:P('<circle cx="9" cy="7" r="3"/><path d="M3 21v-1a6 6 0 0 1 12 0v1"/><path d="M16 3.5a3 3 0 0 1 0 7M18 21v-1a6 6 0 0 0-3-5"/>'),
+  home:P('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M9 20v-6h6v6"/>'),
+  achievement:P('<circle cx="12" cy="8" r="5"/><path d="M8.5 12.5L7 22l5-3 5 3-1.5-9.5"/>'),
+  analytics:P('<path d="M3 3v18h18"/><path d="M7 15l3-4 3 2 4-6"/>'),
+  roadmap:P('<circle cx="6" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="M8 6h6a4 4 0 0 1 4 4v6M6 8v6a4 4 0 0 0 4 4h4"/>'),
+  settings:P('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'),
+  boss:P('<path d="M4 6l4 3 4-5 4 5 4-3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z"/>'),
+  check:P('<path d="M20 6L9 17l-5-5"/>'),
+  plus:P('<path d="M12 5v14M5 12h14"/>'),
+  edit:P('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
+  trash:P('<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>'),
+  x:P('<path d="M18 6L6 18M6 6l12 12"/>'),
+  bell:P('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/>'),
+  search:P('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/>'),
+  menu:P('<path d="M3 6h18M3 12h18M3 18h18"/>'),
+  chevron:P('<path d="M15 18l-6-6 6-6"/>'),
+  flame:P('<path d="M12 2s5 4 5 9a5 5 0 0 1-10 0c0-2 1-3 1-3s0 2 2 2c1 0 1-2 0-4 2 0 2-4-1-6z"/>'),
+  heart:P('<path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 0 0-7.1 7.1L12 21l8.8-8.3a5 5 0 0 0 0-7.1z"/>'),
+  shield:P('<path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z"/>'),
+  brain:P('<path d="M9 3a3 3 0 0 0-3 3 3 3 0 0 0-1 5 3 3 0 0 0 2 5 3 3 0 0 0 5 1V4a3 3 0 0 0-3-1"/><path d="M15 3a3 3 0 0 1 3 3 3 3 0 0 1 1 5 3 3 0 0 1-2 5 3 3 0 0 1-5 1"/>'),
+  code:P('<path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/>'),
+  coin:P('<circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5c0-1 1-1.5 2.5-1.5s2.5.7 2.5 1.7c0 2.3-5 1-5 3.6 0 1 1 1.7 2.5 1.7s2.5-.5 2.5-1.5"/>'),
+  spark:P('<path d="M12 2l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/>'),
+  link:P('<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>'),
+  gem:P('<path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M12 3L8 9l4 12 4-12z"/>'),
+  fire:P('<path d="M12 2s5 4 5 9a5 5 0 0 1-10 0c0-2 1-3 1-3s0 2 2 2c1 0 1-2 0-4 2 0 2-4-1-6z"/>'),
+  book:P('<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/>'),
+  dumbbell:P('<path d="M6 6v12M3 9v6M18 6v12M21 9v6M6 12h12"/>'),
+  trophy:P('<path d="M8 21h8M12 17v4M6 4h12v4a6 6 0 0 1-12 0zM6 5H3v2a3 3 0 0 0 3 3M18 5h3v2a3 3 0 0 1-3 3"/>'),
+  target:P('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'),
+  clock:P('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+  info:P('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
+  moon:P('<path d="M21 12.8A8 8 0 1 1 11 3a6 6 0 0 0 10 9.8z"/>'),
+  cart:P('<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h11l2-8H6"/>'),
+  download:P('<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>'),
+  upload:P('<path d="M12 21V9M7 14l5-5 5 5M4 3h16"/>'),
+  refresh:P('<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>')
+};
+const ic = (name)=>ICONS[name]||ICONS.info;
+
+/* ---------- 3. YARDIMCI FONKSİYONLAR ---------- */
+const $  = (sel,root=document)=>root.querySelector(sel);
+const $$ = (sel,root=document)=>Array.from(root.querySelectorAll(sel));
+const uid = ()=>"id"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const clamp = (n,min,max)=>Math.max(min,Math.min(max,n));
+// Kullanıcı inputlarını temizle (XSS önlemi)
+const esc = (s)=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ---- Tarih yardımcıları (Türkiye formatı, Pazartesi hafta başı) ---- */
+const DAY_TR = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
+const DAY_SHORT = ["Pzt","Sal","Çar","Per","Cum","Cmt","Paz"]; // Pazartesi indeksli
+const MONTH_TR = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
+const now = ()=>new Date();
+// YYYY-MM-DD anahtarı (yerel saat)
+function dayKey(d=new Date()){ const x=new Date(d); x.setHours(0,0,0,0); return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`; }
+function fromKey(k){ const [y,m,dd]=k.split("-").map(Number); return new Date(y,m-1,dd); }
+function fmtDate(d=new Date()){ const x=new Date(d); return `${x.getDate()} ${MONTH_TR[x.getMonth()]} ${x.getFullYear()}`; }
+function fmtLong(d=new Date()){ const x=new Date(d); return `${DAY_TR[x.getDay()]}, ${fmtDate(x)}`; }
+// Pazartesi'yi hafta başı kabul et
+function weekStart(d=new Date()){ const x=new Date(d); x.setHours(0,0,0,0); const g=(x.getDay()+6)%7; x.setDate(x.getDate()-g); return x; }
+function daysBetween(a,b){ return Math.round((fromKey(dayKey(b))-fromKey(dayKey(a)))/86400000); }
+function addDays(d,n){ const x=new Date(d); x.setDate(x.getDate()+n); return x; }
+const nf = (n)=> (Math.round(n)).toLocaleString("tr-TR");
+const money = (n)=> "₺"+ (Number(n)||0).toLocaleString("tr-TR");
+
+/* ---------- 4. STATE ve KALICILIK (localStorage) ---------- */
+let state = null;
+
+function defaultState(){
+  return {
+    profile:{ name:"Fatih", birth:"2002-07-19", height:180,
+      goals:{ weight:75, bodyFat:12, waist:80, arm:40, shoulderWaist:1.6, targetDate:"2026-12-31" } },
+    settings:{ dailyXPGoal:120, weekStart:"monday", sound:true, motion:"full",
+      recovery:true, autoReset:true, notifications:true, theme:"dark" },
+    progression:{ totalXP:0, level:1, rank:"E", streak:0, bestStreak:0,
+      recoveryTokens:1, lastActiveKey:null, lastRecoveryWeek:null,
+      dailyClear:{}, xpLog:[], seenLevel:1, seenRank:"E" },
+    stats:{}, statHistory:{},
+    tasks:[], workouts:[], bodyMeasurements:[], meals:[], recipes:[], books:[],
+    learningItems:[], careerSkills:[], finance:{snapshots:[],engines:[]},
+    hobbies:[], relationshipActivities:[], relationshipRituals:[], homeTasks:[],
+    socialGoals:[], gentlemanChecks:{}, healthChecks:{}, homeDaily:{}, homeWeekly:{},
+    nutritionTargets:{ kcal:2600, protein:180, carb:260, fat:75, fiber:32, water:3000 },
+    nutritionLog:{}, shopping:[], bossMissions:[], achievements:[],
+    dailyCheckIns:[], dailyReviews:[], weeklyReviews:[], weeklyPlan:{}, roadmap:{d30:[],d90:[],y1:[]},
+    notifications:[], meta:{ created:dayKey(), version:1 }
+  };
+}
+
+/* ---- Kalıcı depolama: IndexedDB (birincil) + localStorage (ayna/yedek) ----
+   IndexedDB daha dayanıklı ve geniş kotalıdır; localStorage hızlı ayna + eski
+   sürümden migrasyon için korunur. Uygulama mantığı senkron kalır: bellekteki
+   `state` anında güncellenir, diske yazma arka planda yapılır. */
+const IDB = {
+  name:"fatih_ascension_db", store:"kv", key:"state", _db:null,
+  open(){ return new Promise((res)=>{
+    if(typeof indexedDB==="undefined"){ res(null); return; }
+    let req; try{ req=indexedDB.open(this.name,1); }catch(e){ res(null); return; }
+    req.onupgradeneeded=(e)=>{ const db=e.target.result; if(!db.objectStoreNames.contains(this.store)) db.createObjectStore(this.store); };
+    req.onsuccess=(e)=>{ this._db=e.target.result; res(this._db); };
+    req.onerror=()=>res(null);
+  }); },
+  get(){ return new Promise((res)=>{ if(!this._db){ res(null); return; }
+    try{ const tx=this._db.transaction(this.store,"readonly"); const r=tx.objectStore(this.store).get(this.key);
+      r.onsuccess=()=>res(r.result||null); r.onerror=()=>res(null); }catch(e){ res(null); } }); },
+  set(val){ return new Promise((res)=>{ if(!this._db){ res(false); return; }
+    try{ const tx=this._db.transaction(this.store,"readwrite"); tx.objectStore(this.store).put(val,this.key);
+      tx.oncomplete=()=>res(true); tx.onerror=()=>res(false); }catch(e){ res(false); } }); }
+};
+
+let _idbTimer=null;
+function saveState(){
+  // 1) localStorage aynası (senkron, hızlı yedek)
+  try{ localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(state)); }
+  catch(e){ console.warn("localStorage kayıt hatası:",e); toast("Kayıt Uyarısı","Yerel depolama dolu olabilir; JSON yedeği al.","warn"); }
+  // 2) IndexedDB'ye yaz (debounce'lu, arka plan)
+  if(typeof indexedDB!=="undefined"){ clearTimeout(_idbTimer); _idbTimer=setTimeout(()=>{ IDB.set(state); }, 400); }
+}
+// Açılışta veriyi yükle: önce IndexedDB, yoksa localStorage'dan migrasyon
+async function loadStateAsync(){
+  let data=null; try{ data=await IDB.get(); }catch(e){ data=null; }
+  if(data && typeof data==="object") return deepMerge(defaultState(), data);
+  const ls=loadState(); // mevcut localStorage yükleyici
+  if(ls){ try{ await IDB.set(ls); }catch(e){} return ls; } // eski veriyi IDB'ye taşı
+  return null;
+}
+function loadState(){
+  try{
+    const raw = localStorage.getItem(CONFIG.STORAGE_KEY);
+    if(!raw) return null;
+    const parsed = JSON.parse(raw);
+    if(!parsed || typeof parsed!=="object") return null;
+    // Eksik alanları varsayılanla birleştir (ileri uyumluluk)
+    return deepMerge(defaultState(), parsed);
+  }catch(e){
+    console.warn("Bozuk veri, sıfırlanıyor:",e);
+    return null; // localStorage bozuksa uygulama çökmez
+  }
+}
+// Sığ+derin birleştirme: kullanıcı verisi öncelikli, eksik anahtarlar varsayılandan
+function deepMerge(base, over){
+  const out = Array.isArray(base)?[]:{...base};
+  for(const k in over){
+    if(over[k] && typeof over[k]==="object" && !Array.isArray(over[k]) && typeof base[k]==="object" && !Array.isArray(base[k])){
+      out[k]=deepMerge(base[k],over[k]);
+    }else out[k]=over[k];
+  }
+  return out;
+}
+
+/* ============================================================================
+   Bölüm C: XP · Level · Rank · Stat motoru · Bildirim · Toast
+   ============================================================================ */
+
+/* ---- Level formülü: requiredXP = floor(100 * level^1.35) ---- */
+function xpForLevel(level){ return Math.floor(CONFIG.LEVEL_BASE * Math.pow(level, CONFIG.LEVEL_EXP)); }
+// Toplam XP -> level. Her seviye kümülatif eşiğe göre hesaplanır.
+function calcLevel(totalXP){
+  let level=1, acc=0;
+  while(true){
+    const need = xpForLevel(level);
+    if(totalXP < acc+need) break;
+    acc += need; level++;
+    if(level>999) break;
+  }
+  return { level, xpIntoLevel: totalXP-acc, xpForNext: xpForLevel(level) };
+}
+function calcRank(level){
+  let r=CONFIG.RANKS[0];
+  for(const item of CONFIG.RANKS){ if(level>=item[0]) r=item; }
+  return { code:r[1], label:r[2] };
+}
+function rankLabel(code){ const f=CONFIG.RANKS.find(r=>r[1]===code); return f?f[2]:"E Rank"; }
+
+/* ---- XP ekle/çıkar (tek noktadan) ---- */
+function addXP(amount, reason){
+  const pr = state.progression;
+  pr.totalXP = Math.max(0, pr.totalXP + amount);
+  pr.xpLog.push({ k:dayKey(), amount, reason:reason||"", t:Date.now() });
+  if(pr.xpLog.length>500) pr.xpLog = pr.xpLog.slice(-500);
+  const info = calcLevel(pr.totalXP);
+  pr.level = info.level;
+  pr.rank = calcRank(info.level).code;
+  if(amount>0) checkAscension();
+}
+function removeXP(amount){ addXP(-Math.abs(amount), "geri alma"); }
+
+/* ---- Level up / Rank up tespiti ve kutlama ---- */
+function checkAscension(){
+  const pr = state.progression;
+  if(pr.level > pr.seenLevel){
+    const rankChanged = pr.rank !== pr.seenRank;
+    const gainedLevels = pr.level - pr.seenLevel;
+    pr.seenLevel = pr.level;
+    if(rankChanged){
+      pr.seenRank = pr.rank;
+      showRankUp(pr.rank);
+    }else{
+      showLevelUp(pr.level);
+    }
+    notify(`Level Up · Seviye ${pr.level}`, gainedLevels>1?`${gainedLevels} seviye birden yükseldin`:"Yeni seviyeye ulaştın", "level");
+  }
+}
+
+/* ---- STAT MOTORU ---- 
+   Her stat 0-100. Tamamlanan görevlerin kategorisi ilgili statları besler.
+   Son 30 günün ağırlıklı skoru + boss/achievement katkısı ile hesaplanır. */
+function computeStats(){
+  const base = {}; CONFIG.STAT_DEFS.forEach(([k])=>base[k]=12); // taban değer
+  const cutoff = addDays(new Date(),-30);
+  // Tamamlanmış görevler + geçmiş (history) -> ilgili statlar
+  state.tasks.forEach(t=>{
+    const stats = CONFIG.CAT_STATS[t.category] || CONFIG.CAT_STATS.general;
+    const w = (CONFIG.XP[t.difficulty]||25)/25;
+    const recentDone = (t.history||[]).filter(k=>fromKey(k)>=cutoff).length + ((t.completed&&!(t.history||[]).length)?1:0);
+    stats.forEach(s=> base[s]=(base[s]||0)+ 2.4*w*Math.min(recentDone,8) );
+  });
+  // Antrenmanlar -> strength/physique/discipline
+  state.workouts.forEach(w=>{ if(new Date(w.date)>=cutoff){ base.strength+=2.6; base.physique+=2.1; base.discipline+=.7; } });
+  // Kitaplar -> intelligence
+  state.books.forEach(b=>{ if(b.status==="Bitti") base.intelligence+=6; else if(b.status==="Okunuyor") base.intelligence+=2; });
+  // Beslenme kayıtları -> physique/vitality
+  Object.values(state.nutritionLog).forEach(l=>{ if(l.items&&l.items.length){ base.physique+=.6; base.vitality+=.9; } });
+  // Boss tamamlama
+  state.bossMissions.forEach(b=>{ if(b.status==="Tamamlandı"){ (b.statBoost||["discipline"]).forEach(s=>base[s]+=5); } });
+  // Couple aktiviteleri -> relationship/lifestyle
+  state.relationshipActivities.forEach(a=>{ if(a.completed){ base.relationship+=3.2; base.lifestyle+=1.6; } });
+  Object.values(state.relationshipRituals||{}).forEach(v=>{ if(v){ base.relationship+=2; } });
+  // Beceriler -> career ; hobiler -> charisma/lifestyle
+  state.careerSkills.forEach(s=> base.career += (s.current||0)*1.8 );
+  state.hobbies.forEach(h=>{ base.charisma+=(h.sessions||0)*.5+3; base.lifestyle+=(h.sessions||0)*.35; });
+  // Sağlık/bakım rutinleri -> vitality/discipline/charisma
+  Object.values(state.healthChecks).forEach(d=>{ base.vitality+=Object.values(d).filter(Boolean).length*.4; });
+  Object.values(state.gentlemanChecks).forEach(d=>{ base.charisma+=Object.values(d).filter(Boolean).length*.3; });
+  // Finans -> wealth
+  if(state.finance.snapshots.length){ base.wealth += Math.min(45, state.finance.snapshots.length*6); }
+  base.discipline += Math.min(25, (state.progression.bestStreak||0)*0.8);
+  // Normalize + kaydet
+  const result={};
+  CONFIG.STAT_DEFS.forEach(([k])=> result[k]=clamp(Math.round(base[k]),0,100));
+  return result;
+}
+function refreshStats(){
+  const wk = dayKey(weekStart());
+  const computed = computeStats();
+  // Haftalık delta için önceki hafta snapshot'ı sakla
+  if(!state.statHistory[wk]){
+    const prevWeeks = Object.keys(state.statHistory).sort();
+    state.statHistory[wk] = {...computed};
+  }
+  state.stats = computed;
+}
+function statDelta(key){
+  const weeks = Object.keys(state.statHistory).sort();
+  if(weeks.length<2) return 0;
+  const prev = state.statHistory[weeks[weeks.length-2]];
+  return (state.stats[key]||0) - (prev?.[key]||0);
+}
+
+/* ---- BİLDİRİM & TOAST ---- */
+function notify(title, body, type){
+  state.notifications.unshift({ id:uid(), title, body, type:type||"info", t:Date.now(), read:false });
+  if(state.notifications.length>60) state.notifications=state.notifications.slice(0,60);
+  updateNotifDot();
+}
+const TOAST_ICON={ success:"check", warn:"info", danger:"x", gold:"trophy", level:"spark", info:"info" };
+function toast(title, body, type="info", duration=3400){
+  const wrap=$("#toastWrap"); if(!wrap) return;
+  const el=document.createElement("div");
+  el.className="toast "+(type==="level"?"gold":type);
+  el.innerHTML=`<span class="t-ico">${ic(TOAST_ICON[type]||"info")}</span>
+    <div class="t-txt"><b>${esc(title)}</b>${body?`<span>${esc(body)}</span>`:""}</div>`;
+  wrap.appendChild(el);
+  setTimeout(()=>{ el.classList.add("out"); setTimeout(()=>el.remove(),300); }, duration);
+}
+// XP kazanım animasyonu (tıklanan konumdan yukarı süzülür)
+function floatXP(amount, x, y){
+  if(document.documentElement.dataset.motion==="off") return;
+  const f=document.createElement("div"); f.className="xp-float";
+  f.textContent=`+${amount} XP`; f.style.left=(x-16)+"px"; f.style.top=(y-10)+"px";
+  document.body.appendChild(f); setTimeout(()=>f.remove(),1000);
+}
+
+/* ============================================================================
+   Bölüm D: Modal çerçevesi · Jenerik form · Onay · SVG grafik motoru
+   ============================================================================ */
+let _modalOnClose=null;
+function openModal(innerHTML, {size="", onClose=null}={}){
+  const ov=$("#overlay");
+  ov.innerHTML=`<div class="modal ${size}" role="document">${innerHTML}</div>`;
+  ov.classList.add("open");
+  _modalOnClose=onClose;
+  // Kapatma: X butonu ve data-close
+  $$("[data-close]",ov).forEach(b=>b.onclick=closeModal);
+  const first=$("input,select,textarea,button",ov); if(first) setTimeout(()=>first.focus&&first.focus(),60);
+}
+function closeModal(){ const ov=$("#overlay"); ov.classList.remove("open"); if(_modalOnClose)_modalOnClose(); _modalOnClose=null; setTimeout(()=>{ if(!ov.classList.contains("open")) ov.innerHTML=""; },240); }
+// Dış tıklama + Escape ile kapan
+$("#overlay").addEventListener("mousedown",e=>{ if(e.target.id==="overlay") closeModal(); });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape" && $("#overlay").classList.contains("open")) closeModal(); });
+
+/* ---- Jenerik onay modalı ---- */
+function confirmModal(title, msg, onYes, {danger=false, yesLabel="Onayla"}={}){
+  openModal(`<div class="modal-head"><h3>${esc(title)}</h3><button class="x-btn" data-close aria-label="Kapat">${ic("x")}</button></div>
+    <div class="modal-body"><p class="sub" style="font-size:13.5px">${esc(msg)}</p></div>
+    <div class="modal-foot"><button class="btn btn-ghost" data-close>Vazgeç</button>
+    <button class="btn ${danger?"btn-danger":"btn-primary"}" id="cfmYes">${esc(yesLabel)}</button></div>`);
+  $("#cfmYes").onclick=()=>{ closeModal(); onYes&&onYes(); };
+}
+
+/* ---- Jenerik form modalı ----
+   fields: [{name,label,type,options,min,max,step,required,placeholder,value,half,help}] */
+function formModal({title, fields, values={}, submitLabel="Kaydet", size="", onSubmit}){
+  const rowGroups=[]; let buffer=[];
+  fields.forEach(f=>{ if(f.half){ buffer.push(f); if(buffer.length===2){ rowGroups.push(["row",[...buffer]]); buffer=[]; } }
+    else{ if(buffer.length){ rowGroups.push(["row",[...buffer]]); buffer=[]; } rowGroups.push(["single",[f]]); } });
+  if(buffer.length) rowGroups.push(["row",[...buffer]]);
+
+  const fieldHTML=(f)=>{
+    const v = values[f.name]!==undefined?values[f.name]:(f.value!==undefined?f.value:"");
+    const id="fld_"+f.name;
+    let input="";
+    if(f.type==="textarea") input=`<textarea id="${id}" name="${f.name}" placeholder="${esc(f.placeholder||"")}">${esc(v)}</textarea>`;
+    else if(f.type==="select") input=`<select id="${id}" name="${f.name}">${f.options.map(o=>{const[val,lab]=Array.isArray(o)?o:[o,o];return `<option value="${esc(val)}" ${String(val)===String(v)?"selected":""}>${esc(lab)}</option>`;}).join("")}</select>`;
+    else if(f.type==="range") input=`<input type="range" id="${id}" name="${f.name}" min="${f.min??0}" max="${f.max??100}" step="${f.step??1}" value="${v||f.min||0}" oninput="this.closest('.field').querySelector('.range-val').textContent=this.value">`;
+    else if(f.type==="checkbox") return `<label class="field-check"><input type="checkbox" id="${id}" name="${f.name}" ${v?"checked":""}> ${esc(f.label)}</label>`;
+    else input=`<input type="${f.type||"text"}" id="${id}" name="${f.name}" placeholder="${esc(f.placeholder||"")}" value="${esc(v)}" ${f.min!=null?`min="${f.min}"`:""} ${f.max!=null?`max="${f.max}"`:""} ${f.step!=null?`step="${f.step}"`:""}>`;
+    const rangeVal = f.type==="range"?`<span class="range-val">${v||f.min||0}</span>`:"";
+    return `<div class="field"><label for="${id}">${esc(f.label)}${f.required?' *':''}${rangeVal}</label>${input}${f.help?`<div class="sub" style="margin-top:5px;font-size:11px">${esc(f.help)}</div>`:""}</div>`;
+  };
+  const body=rowGroups.map(([type,fs])=> type==="row" && fs.length>1
+    ? `<div class="form-row">${fs.map(fieldHTML).join("")}</div>` : fs.map(fieldHTML).join("")).join("");
+
+  openModal(`<div class="modal-head"><h3>${esc(title)}</h3><button class="x-btn" data-close aria-label="Kapat">${ic("x")}</button></div>
+    <div class="modal-body"><div id="formBox">${body}</div></div>
+    <div class="modal-foot"><button class="btn btn-ghost" data-close>Vazgeç</button>
+    <button class="btn btn-primary" id="formSubmit">${esc(submitLabel)}</button></div>`, {size});
+
+  $("#formSubmit").onclick=()=>{
+    const out={}; let ok=true;
+    fields.forEach(f=>{
+      const node=$("#fld_"+f.name); if(!node) return;
+      let val = f.type==="checkbox"?node.checked : (f.type==="number"||f.type==="range")?(node.value===""?null:Number(node.value)) : node.value.trim();
+      if(f.required && (val===""||val==null)){ ok=false; node.style.borderColor="var(--danger)"; }
+      out[f.name]=val;
+    });
+    if(!ok){ toast("Eksik Alan","Zorunlu alanları doldur.","warn"); return; }
+    closeModal(); onSubmit(out);
+  };
+}
+
+/* ============================================================================
+   SVG GRAFİK MOTORU (harici kütüphane yok)
+   ============================================================================ */
+const chartTipEl=()=>$("#chartTip");
+function attachTip(svg){
+  svg.addEventListener("mousemove",e=>{
+    const t=e.target.closest("[data-tip]"); const tip=chartTipEl();
+    if(t){ tip.textContent=t.getAttribute("data-tip"); tip.style.opacity="1"; tip.style.left=(e.clientX+12)+"px"; tip.style.top=(e.clientY-10)+"px"; }
+    else tip.style.opacity="0";
+  });
+  svg.addEventListener("mouseleave",()=>chartTipEl().style.opacity="0");
+}
+// Çizgi grafik. series: [{name,color,data:[{x,y,label}]}]
+function lineChart(el, series, {height=180, yLabel="", area=true}={}){
+  if(!series.length || !series[0].data.length){ el.innerHTML=emptyChart(); return; }
+  const W=640,H=height,pad={l:38,r:14,t:14,b:26};
+  const all=series.flatMap(s=>s.data.map(d=>d.y));
+  let min=Math.min(...all), max=Math.max(...all); if(min===max){min-=1;max+=1;} const range=max-min||1;
+  const n=series[0].data.length;
+  const xAt=i=> pad.l + (n<=1?0:(i/(n-1))*(W-pad.l-pad.r));
+  const yAt=v=> pad.t + (1-(v-min)/range)*(H-pad.t-pad.b);
+  let grid=""; for(let g=0;g<=3;g++){ const yy=pad.t+(g/3)*(H-pad.t-pad.b); const val=(max-(g/3)*range); grid+=`<line x1="${pad.l}" y1="${yy}" x2="${W-pad.r}" y2="${yy}" stroke="rgba(148,163,184,.1)"/><text x="${pad.l-6}" y="${yy+3}" fill="#64748B" font-size="9" text-anchor="end">${Math.round(val)}</text>`; }
+  let paths=series.map(s=>{
+    const pts=s.data.map((d,i)=>`${xAt(i)},${yAt(d.y)}`).join(" ");
+    const col=s.color||"var(--primary)";
+    const areaPath = area? `<polygon points="${pad.l},${H-pad.b} ${pts} ${xAt(n-1)},${H-pad.b}" fill="${col}" opacity="0.08"/>`:"";
+    const dots=s.data.map((d,i)=>`<circle cx="${xAt(i)}" cy="${yAt(d.y)}" r="3.5" fill="${col}" data-tip="${esc((d.label||d.x)+": "+d.y+(yLabel?" "+yLabel:""))}"/>`).join("");
+    return `${areaPath}<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2.2"/>${dots}`;
+  }).join("");
+  const xl=series[0].data.map((d,i)=> (n<=8||i%Math.ceil(n/8)===0)?`<text x="${xAt(i)}" y="${H-8}" fill="#64748B" font-size="9" text-anchor="middle">${esc(d.x)}</text>`:"").join("");
+  el.innerHTML=`<div class="chart-box"><svg viewBox="0 0 ${W} ${H}">${grid}${paths}${xl}</svg></div>`;
+  attachTip($("svg",el));
+}
+// Bar grafik
+function barChart(el, data, {height=180, color="var(--primary)", yLabel=""}={}){
+  if(!data.length){ el.innerHTML=emptyChart(); return; }
+  const W=640,H=height,pad={l:34,r:12,t:12,b:26};
+  const max=Math.max(...data.map(d=>d.y),1);
+  const bw=(W-pad.l-pad.r)/data.length;
+  let grid=""; for(let g=0;g<=3;g++){ const yy=pad.t+(g/3)*(H-pad.t-pad.b); grid+=`<line x1="${pad.l}" y1="${yy}" x2="${W-pad.r}" y2="${yy}" stroke="rgba(148,163,184,.1)"/><text x="${pad.l-5}" y="${yy+3}" fill="#64748B" font-size="9" text-anchor="end">${Math.round(max-(g/3)*max)}</text>`; }
+  const bars=data.map((d,i)=>{ const h=(d.y/max)*(H-pad.t-pad.b); const x=pad.l+i*bw+bw*0.18; const w=bw*0.64; const y=H-pad.b-h;
+    return `<rect x="${x}" y="${y}" width="${w}" height="${Math.max(h,0)}" rx="3" fill="${d.color||color}" opacity="0.9" data-tip="${esc(d.x+": "+d.y+(yLabel?" "+yLabel:""))}"/><text x="${x+w/2}" y="${H-8}" fill="#64748B" font-size="9" text-anchor="middle">${esc(d.x)}</text>`;
+  }).join("");
+  el.innerHTML=`<div class="chart-box"><svg viewBox="0 0 ${W} ${H}">${grid}${bars}</svg></div>`;
+  attachTip($("svg",el));
+}
+// Halka (ilerleme yüzdesi)
+function ringSVG(percent, {label="TAMAM", value=null, color="var(--primary)"}={}){
+  const r=62, c=2*Math.PI*r, off=c*(1-clamp(percent,0,100)/100);
+  return `<div class="ring"><svg width="100%" height="100%" viewBox="0 0 150 150">
+    <circle cx="75" cy="75" r="${r}" fill="none" stroke="rgba(148,163,184,.12)" stroke-width="11"/>
+    <circle cx="75" cy="75" r="${r}" fill="none" stroke="${color}" stroke-width="11" stroke-linecap="round"
+      stroke-dasharray="${c}" stroke-dashoffset="${off}" style="transition:stroke-dashoffset 1s var(--ease)"/>
+    </svg><div class="r-center"><b>${value!=null?value:Math.round(percent)+"%"}</b><span>${esc(label)}</span></div></div>`;
+}
+const emptyChart=(msg="Henüz veri yok")=>`<div class="empty">${ic("analytics")}<p>${esc(msg)}</p></div>`;
+const emptyState=(msg,icon="quest")=>`<div class="empty">${ic(icon)}<p>${esc(msg)}</p></div>`;
+
+/* Sayaç animasyonu (count-up) */
+function countUp(node, to, {dur=700, prefix="", suffix=""}={}){
+  if(document.documentElement.dataset.motion==="off"){ node.textContent=prefix+nf(to)+suffix; return; }
+  const from=0, start=performance.now();
+  function step(t){ const p=clamp((t-start)/dur,0,1); const val=from+(to-from)*(1-Math.pow(1-p,3)); node.textContent=prefix+nf(val)+suffix; if(p<1) requestAnimationFrame(step); }
+  requestAnimationFrame(step);
+}
+
+/* ============================================================================
+   Bölüm E: Uygulama kabuğu · Sidebar · Topbar · Router
+   ============================================================================ */
+const NAV=[
+  ["command","Command Center","command"],["quests","Daily Quests","quest"],["weekly","Weekly Protocol","week"],
+  ["body","Body","body"],["nutrition","Nutrition","nutrition"],["mind","Mind","mind"],["career","Career","career"],
+  ["wealth","Wealth","wealth"],["hobbies","Skills & Hobbies","hobby"],["relationship","Relationship","relationship"],
+  ["social","Social & Gentleman","social"],["home","Home System","home"],["achievements","Achievements","achievement"],
+  ["analytics","Analytics","analytics"],["roadmap","Roadmap","roadmap"],["settings","Settings","settings"]
+];
+const BOTTOM=[["command","Ana","command"],["quests","Görev","quest"],["body","Body","body"],["boss","Boss","boss"],["settings","Ayar","settings"]];
+let activeView="command";
+
+const MOTIVATION=[
+  "Sistem çevrimiçi. Bugünkü protokolü uygula.",
+  "Disiplin, motivasyonun bittiği yerde başlar.",
+  "Her tamamlanan görev, olmak istediğin adamı inşa eder.",
+  "Zayıf statların bugün senden hamle bekliyor.",
+  "İstikrar sıçramayı yener. Streak'i koru.",
+  "Bugün küçük, bir yıl sonra devasa.",
+  "Rank atlamak istiyorsan konfor bölgesini terk et."
+];
+
+function buildShell(){
+  const app=$("#app");
+  app.innerHTML=`
+  <div class="nav-backdrop" id="navBackdrop"></div>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="sigil">A</div>
+      <div class="b-txt"><b>FATIH SYSTEM</b><span>Ascension</span></div>
+    </div>
+    <nav class="nav" id="navList" aria-label="Ana menü">
+      ${NAV.map(([k,l,i])=>`<button class="nav-item" data-view="${k}" aria-label="${l}">${ic(i)}<span class="n-label">${l}</span></button>`).join("")}
+    </nav>
+    <div class="nav-foot">
+      <button class="collapse-btn" id="collapseBtn" aria-label="Menüyü daralt">${ic("chevron")}<span class="n-label">Daralt</span></button>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <button class="hamburger" id="hamburger" aria-label="Menü">${ic("menu")}</button>
+      <div class="search-wrap">${ic("search")}<input id="globalSearch" placeholder="Görev ara..." aria-label="Görev ara"/></div>
+      <div class="top-spacer"></div>
+      <div class="sys-msg"><span class="dot"></span><span id="sysMsg"></span></div>
+      <div class="top-chips" id="topChips"></div>
+      <div class="top-date"><b id="topDay"></b><span id="topDate"></span></div>
+      <button class="icon-btn accent" id="quickAdd" aria-label="Hızlı görev ekle">${ic("plus")}</button>
+      <button class="icon-btn" id="notifBtn" aria-label="Bildirimler">${ic("bell")}<span class="notif-dot" id="notifDot" style="display:none"></span></button>
+    </header>
+    <main class="content" id="content">
+      ${NAV.map(([k])=>`<section class="view" id="view-${k}"></section>`).join("")}
+      <section class="view" id="view-boss"></section>
+    </main>
+  </div>
+  <nav class="bottom-nav" id="bottomNav" aria-label="Alt menü">
+    ${BOTTOM.map(([k,l,i])=>`<button data-view="${k}">${ic(i)}<span>${l}</span></button>`).join("")}
+  </nav>`;
+
+  // Navigasyon olayları (event delegation)
+  $("#navList").addEventListener("click",e=>{ const b=e.target.closest(".nav-item"); if(b) router(b.dataset.view); });
+  $("#bottomNav").addEventListener("click",e=>{ const b=e.target.closest("button"); if(b) router(b.dataset.view); });
+  $("#collapseBtn").onclick=()=>{ app.classList.toggle("collapsed"); };
+  $("#hamburger").onclick=()=>app.classList.toggle("nav-open");
+  $("#navBackdrop").onclick=()=>app.classList.remove("nav-open");
+  $("#quickAdd").onclick=()=>openTaskModal();
+  $("#notifBtn").onclick=openNotifications;
+  $("#globalSearch").addEventListener("input",e=>{ if(activeView!=="quests") router("quests"); state._search=e.target.value; renderQuests(); });
+}
+
+/* ---- Router ---- */
+const RENDERERS={
+  command:renderDashboard, quests:renderQuests, weekly:renderWeekly, body:renderBody,
+  nutrition:renderNutrition, mind:renderMind, career:renderCareer, wealth:renderWealth,
+  hobbies:renderHobbies, relationship:renderRelationship, social:renderSocial, home:renderHome,
+  achievements:renderAchievements, analytics:renderAnalytics, roadmap:renderRoadmap,
+  settings:renderSettings, boss:renderBoss
+};
+function router(view){
+  if(!RENDERERS[view]) view="command";
+  activeView=view;
+  $$(".view").forEach(v=>v.classList.remove("active"));
+  const el=$("#view-"+view); if(el) el.classList.add("active");
+  $$(".nav-item").forEach(n=>n.classList.toggle("active",n.dataset.view===view));
+  $$("#bottomNav button").forEach(n=>n.classList.toggle("on",n.dataset.view===view));
+  $("#app").classList.remove("nav-open");
+  $("#content").scrollTop=0;
+  try{ RENDERERS[view](); }catch(e){ console.error("Render hatası ("+view+"):",e); el.innerHTML=`<div class="empty">${ic("info")}<p>Bu bölüm yüklenirken sorun oluştu.</p></div>`; }
+}
+
+/* ---- Topbar güncelle ---- */
+function updateTopbar(){
+  const pr=state.progression, info=calcLevel(pr.totalXP), rank=calcRank(pr.level);
+  $("#topChips").innerHTML=`
+    <div class="tchip gold"><b>${pr.level}</b><span>Level</span></div>
+    <div class="tchip gold"><b>${rank.code}</b><span>Rank</span></div>
+    <div class="tchip"><b>${nf(pr.totalXP)}</b><span>Total XP</span></div>
+    <div class="tchip streak"><b>${pr.streak}</b><span>Streak</span></div>`;
+  $("#topDay").textContent=DAY_TR[now().getDay()];
+  $("#topDate").textContent=fmtDate();
+  $("#sysMsg").textContent=MOTIVATION[now().getDate()%MOTIVATION.length];
+  updateNotifDot();
+}
+function updateNotifDot(){ const dot=$("#notifDot"); if(!dot)return; const unread=state.notifications.filter(n=>!n.read).length; dot.style.display=unread?"block":"none"; }
+
+function openNotifications(){
+  state.notifications.forEach(n=>n.read=true); updateNotifDot(); saveState();
+  const list=state.notifications.length? state.notifications.slice(0,30).map(n=>`
+    <div class="quest" style="margin-bottom:8px"><span class="t-ico" style="color:var(--primary);width:20px">${ic(TOAST_ICON[n.type]||"info")}</span>
+    <div class="q-body"><div class="q-title">${esc(n.title)}</div><div class="q-desc">${esc(n.body||"")}</div>
+    <div class="q-meta"><span class="chip">${new Date(n.t).toLocaleString("tr-TR")}</span></div></div></div>`).join("")
+    : emptyState("Bildirim yok","bell");
+  openModal(`<div class="modal-head"><h3>Bildirimler</h3><button class="x-btn" data-close>${ic("x")}</button></div>
+    <div class="modal-body">${list}</div>`);
+}
+
+/* ============================================================================
+   Bölüm F: Görev tamamlama · Streak · Recovery · Gün geçişi · Öneri motoru
+   ============================================================================ */
+
+/* ---- Tekrarlayan görev reseti (yeni gün/hafta) ---- */
+function resetRecurring(){
+  const today=dayKey(), wkNow=dayKey(weekStart());
+  state.tasks.forEach(t=>{
+    if(t.type==="daily"||t.type==="habit"){
+      if(t.completedAt && dayKey(new Date(t.completedAt))!==today){ t.completed=false; t.completedAt=null; }
+    }else if(t.type==="weekly"){
+      if(t.completedAt && dayKey(weekStart(new Date(t.completedAt)))!==wkNow){ t.completed=false; t.completedAt=null; }
+    }
+  });
+}
+/* ---- Gün geçişi kontrolü ---- */
+function dayRollover(){
+  const pr=state.progression, today=dayKey();
+  if(pr.lastActiveKey!==today){
+    resetRecurring();
+    // Yeni hafta -> recovery token yenile
+    if(!pr.lastActiveKey || dayKey(weekStart(fromKey(pr.lastActiveKey)))!==dayKey(weekStart())){
+      pr.recoveryTokens=CONFIG.RECOVERY_MAX; pr.lastRecoveryWeek=null;
+    }
+    pr.lastActiveKey=today;
+  }
+  updateStreak();
+}
+
+/* ---- Streak + Daily Clear bonusu ---- */
+function updateStreak(){
+  const pr=state.progression; pr.bonusGiven=pr.bonusGiven||{};
+  const today=dayKey();
+  const dailies=state.tasks.filter(t=>t.type==="daily"||t.type==="habit");
+  pr.dailyClear[today]= dailies.length>0 && dailies.every(t=>t.completed);
+  // Daily Clear bonusu (+50 XP, günde bir kez)
+  if(pr.dailyClear[today] && !pr.bonusGiven[today]){ pr.bonusGiven[today]=true; addXP(50,"Daily Clear Bonus"); toast("Daily Clear","Tüm günlük görevler tamamlandı · +50 XP","gold"); }
+  else if(!pr.dailyClear[today] && pr.bonusGiven[today]){ pr.bonusGiven[today]=false; addXP(-50,"Daily Clear geri"); }
+  // Kesintisiz gün sayısı
+  let start=pr.dailyClear[today]?0:1, s=0;
+  for(let i=start;i<500;i++){ if(pr.dailyClear[dayKey(addDays(new Date(),-i))]) s++; else break; }
+  const prevStreak=pr.streak; pr.streak=s; pr.bestStreak=Math.max(pr.bestStreak||0,s);
+  if(s>prevStreak) checkStreakMilestone(s);
+}
+const STREAK_MILES=[3,7,14,30,90,180,365];
+function checkStreakMilestone(s){
+  if(STREAK_MILES.includes(s)){ notify(`${s} Günlük Streak`,"İstikrar kilidi açıldı","level"); toast(`${s} Günlük Streak`,"İstikrarın sistemi güçlendiriyor.","gold"); }
+}
+/* ---- Recovery Token ---- */
+function useRecoveryToken(){
+  const pr=state.progression;
+  if(!state.settings.recovery){ toast("Kapalı","Recovery Token ayarlardan kapalı.","warn"); return; }
+  const wk=dayKey(weekStart());
+  if(pr.lastRecoveryWeek===wk){ toast("Zaten Kullanıldı","Bu hafta token hakkın bitti.","warn"); return; }
+  if(pr.recoveryTokens<=0){ toast("Token Yok","Bu hafta recovery token yok.","warn"); return; }
+  const y=dayKey(addDays(new Date(),-1));
+  pr.dailyClear[y]=true; pr.bonusGiven=pr.bonusGiven||{}; pr.bonusGiven[y]=true;
+  pr.recoveryTokens--; pr.lastRecoveryWeek=wk;
+  updateStreak(); afterTaskChange(); toast("Recovery Aktif","Dünkü streak korundu.","gold");
+}
+
+/* ---- Görev tamamla / geri al ---- */
+function completeTask(id, evt){
+  const t=state.tasks.find(x=>x.id===id); if(!t) return;
+  if(t.completed){
+    t.completed=false;
+    if(t.completedAt && dayKey(new Date(t.completedAt))===dayKey()){ removeXP(t.xp); }
+    if(t.history) t.history=t.history.filter(k=>k!==dayKey());
+    t.completedAt=null;
+  }else{
+    t.completed=true; t.completedAt=new Date().toISOString();
+    t.history=t.history||[]; if(!t.history.includes(dayKey())) t.history.push(dayKey());
+    addXP(t.xp,t.title);
+    if(evt&&evt.clientX) floatXP(t.xp,evt.clientX,evt.clientY);
+    notify("Görev Tamamlandı",`${t.title} · +${t.xp} XP`,"success");
+  }
+  afterTaskChange();
+}
+/* Her görev değişikliğinden sonra tek merkez */
+function afterTaskChange(){
+  updateStreak(); refreshStats(); evaluateAchievements(); saveState();
+  updateTopbar();
+  if(activeView==="command") renderDashboard();
+  else if(activeView==="quests") renderQuests();
+}
+
+/* ---- ÖNERİ MOTORU (rule-based) ---- */
+function generateRecommendations(){
+  const rec=[]; const push=(title,msg,type="info")=>rec.push({title,msg,type});
+  const last7=addDays(new Date(),-7), last14=addDays(new Date(),-14), last3=addDays(new Date(),-3);
+  // Antrenman frekansı
+  const workouts7=state.workouts.filter(w=>new Date(w.date)>=last7).length;
+  if(workouts7<3) push("Sistem Uyarısı","Son yedi gündeki antrenman frekansın hedefin altında.","warn");
+  // Protein 3 gün üst üste kaçtı mı
+  let proteinMiss=0; for(let i=0;i<3;i++){ const k=dayKey(addDays(new Date(),-i)); const log=state.nutritionLog[k]; if(!log || (log.protein||0)<state.nutritionTargets.protein*0.8) proteinMiss++; }
+  if(proteinMiss>=3) push("Nutrition Priority","Protein hedefin üç gündür karşılanmıyor.","warn");
+  // Kitap
+  const readRecent=state.books.some(b=> b.lastRead && new Date(b.lastRead)>=last7);
+  if(state.books.length && !readRecent) push("Mind Quest Available","Yedi gündür okuma kaydın yok.","info");
+  // İlişki
+  const coupleRecent=state.relationshipActivities.some(a=>a.completed && a.date && new Date(a.date)>=last14);
+  if(!coupleRecent) push("Relationship Quest Available","Bu hafta birlikte yeni bir deneyim planla.","info");
+  // Finans
+  const finRecent=state.finance.snapshots.some(s=>new Date(s.date)>=last7);
+  if(!finRecent) push("Wealth Check","Bu hafta finansal kontrol yapılmadı.","info");
+  // Ev reseti
+  if(!state.homeWeekly[dayKey(weekStart())]) push("Home System","Haftalık ev reseti bekliyor.","info");
+  // Uyku
+  const ci=state.dailyCheckIns.slice(-7); const avgSleep=ci.length?ci.reduce((a,b)=>a+(b.sleep||0),0)/ci.length:0;
+  if(avgSleep && avgSleep<6.5) push("Recovery Priority","Uyku ortalaman gelişimini sınırlıyor.","warn");
+  // Career stat sabit mi
+  if(statDelta("career")===0 && state.statHistory && Object.keys(state.statHistory).length>1) push("Skill Gap Detected","Career statın son dönemde sabit.","info");
+  // Aşırı yük
+  const todayCount=todayQuests().length;
+  if(todayCount>10) push("Aşırı Yük Uyarısı","Bugün çok fazla görev var; öncelikleri sadeleştir.","warn");
+  // Düşük tamamlama
+  const rate3=completionRate(3);
+  if(rate3<40 && todayCount>0) push("Yük Azalt","Son üç günün tamamlama oranı düşük; daha az görevle ilerle.","warn");
+  else if(rate3>85) push("Zorluk Artır","Güçlü gidiyorsun; zorluğu bir kademe yükseltebilirsin.","success");
+  return rec;
+}
+function completionRate(days){
+  let done=0,total=0;
+  for(let i=0;i<days;i++){ const k=dayKey(addDays(new Date(),-i));
+    state.tasks.filter(t=>t.type==="daily"||t.type==="habit").forEach(t=>{ total++; if((t.history||[]).includes(k)) done++; }); }
+  return total?Math.round(done/total*100):0;
+}
+
+/* ============================================================================
+   Bölüm G: Görev modülü (CRUD, filtre, arama) · Command Center
+   ============================================================================ */
+
+function todayQuests(){ const today=dayKey(); return state.tasks.filter(t=>t.type==="daily"||t.type==="habit"||t.due===today); }
+
+function questRow(t){
+  const cat=CONFIG.CATEGORIES.find(c=>c[0]===t.category); const catLabel=cat?cat[1]:t.category;
+  return `<div class="quest hoverable ${t.completed?"done":""}" data-id="${t.id}">
+    <button class="q-check ${t.completed?"on":""}" data-act="toggle" aria-label="Görevi tamamla">${ic("check")}</button>
+    <div class="q-body">
+      <div class="q-title">${esc(t.title)}</div>
+      ${t.desc?`<div class="q-desc">${esc(t.desc)}</div>`:""}
+      <div class="q-meta">
+        <span class="chip diff-${t.difficulty}">${CONFIG.DIFF_LABEL[t.difficulty]||t.difficulty}</span>
+        <span class="pill-xp">+${t.xp} XP</span>
+        <span class="chip">${esc(catLabel)}</span>
+        ${t.time?`<span class="chip">${t.time}</span>`:""}
+        ${t.type&&t.type!=="daily"?`<span class="chip">${esc(t.type)}</span>`:""}
+        ${t.priority==="high"?`<span class="chip diff-boss">Yüksek</span>`:""}
+      </div>
+    </div>
+    <div class="q-actions">
+      <button data-act="edit" aria-label="Düzenle">${ic("edit")}</button>
+      <button data-act="del" aria-label="Sil">${ic("trash")}</button>
+    </div></div>`;
+}
+
+function openTaskModal(task){
+  const editing=!!task, t=task||{};
+  formModal({
+    title: editing?"Görevi Düzenle":"Yeni Görev",
+    fields:[
+      {name:"title",label:"Başlık",type:"text",required:true,value:t.title,placeholder:"Örn. Antrenmanı tamamla"},
+      {name:"desc",label:"Açıklama",type:"textarea",value:t.desc,placeholder:"İsteğe bağlı"},
+      {name:"category",label:"Kategori",type:"select",options:CONFIG.CATEGORIES,value:t.category||"general",half:true},
+      {name:"difficulty",label:"Zorluk",type:"select",options:Object.keys(CONFIG.XP).map(k=>[k,`${CONFIG.DIFF_LABEL[k]} · ${CONFIG.XP[k]} XP`]),value:t.difficulty||"normal",half:true},
+      {name:"type",label:"Tür",type:"select",options:[["daily","Daily"],["weekly","Weekly"],["habit","Habit"],["one-time","One-time"],["monthly","Monthly"],["milestone","Milestone"]],value:t.type||"daily",half:true},
+      {name:"priority",label:"Öncelik",type:"select",options:[["low","Düşük"],["normal","Normal"],["high","Yüksek"]],value:t.priority||"normal",half:true},
+      {name:"time",label:"Saat",type:"time",value:t.time,half:true},
+      {name:"due",label:"Son tarih",type:"date",value:t.due,half:true},
+      {name:"xp",label:"XP (otomatik)",type:"number",min:0,value:t.xp,half:true,help:"Boş = zorluğa göre"},
+      {name:"estimate",label:"Tahmini süre (dk)",type:"number",min:0,value:t.estimate,half:true},
+      {name:"tag",label:"Etiket",type:"text",value:t.tag,half:true},
+      {name:"note",label:"Not",type:"textarea",value:t.note}
+    ],
+    onSubmit:(v)=>{
+      v.xp = (v.xp!=null && v.xp!=="") ? Number(v.xp) : (CONFIG.XP[v.difficulty]||25);
+      if(editing){ Object.assign(t,v); toast("Güncellendi",t.title,"success"); }
+      else{ state.tasks.push({id:uid(),completed:false,completedAt:null,history:[],createdAt:Date.now(),...v}); toast("Görev Eklendi",v.title,"success"); }
+      afterTaskChange(); if(activeView==="quests") renderQuests();
+    }
+  });
+}
+function deleteTask(id){ state.tasks=state.tasks.filter(t=>t.id!==id); afterTaskChange(); if(activeView==="quests") renderQuests(); toast("Silindi","Görev kaldırıldı","info"); }
+
+/* ---- Daily Quests görünümü ---- */
+function renderQuests(){
+  state._filter=state._filter||"all"; state._search=state._search||"";
+  const cats=[["all","Tümü"],...CONFIG.CATEGORIES];
+  let list=state.tasks.slice();
+  if(state._filter!=="all") list=list.filter(t=>t.category===state._filter);
+  if(state._search){ const q=state._search.toLowerCase(); list=list.filter(t=>t.title.toLowerCase().includes(q)||(t.desc||"").toLowerCase().includes(q)||(t.tag||"").toLowerCase().includes(q)); }
+  if(state._hideDone) list=list.filter(t=>!t.completed);
+  // Sırala: tamamlanmamış+öncelik üstte
+  const prio={high:0,normal:1,low:2};
+  list.sort((a,b)=> (a.completed-b.completed) || (prio[a.priority]-prio[b.priority]) );
+
+  const activeCount=state.tasks.filter(t=>!t.completed).length;
+  const doneToday=state.tasks.filter(t=>t.completed).length;
+  $("#view-quests").innerHTML=`
+    <div class="view-head"><div><h1>Daily Quests</h1><p>${activeCount} aktif · ${doneToday} tamamlandı</p></div>
+      <div class="vh-actions">
+        <button class="btn btn-primary" onclick="openTaskModal()">${ic("plus")} Görev Ekle</button>
+      </div></div>
+    <div class="filters">
+      <div class="seg" id="catSeg">${cats.map(([k,l])=>`<button class="${state._filter===k?"on":""}" data-cat="${k}">${l}</button>`).join("")}</div>
+      <label class="field-check" style="margin-left:auto"><input type="checkbox" id="hideDone" ${state._hideDone?"checked":""}> Tamamlananları gizle</label>
+    </div>
+    <div id="questList">${list.length?list.map(questRow).join(""):emptyState("Bu filtrede görev yok. Yeni bir görev ekle.","quest")}</div>`;
+  $("#catSeg").addEventListener("click",e=>{ const b=e.target.closest("[data-cat]"); if(b){ state._filter=b.dataset.cat; renderQuests(); } });
+  $("#hideDone").onchange=e=>{ state._hideDone=e.target.checked; renderQuests(); };
+}
+
+/* ---- Stat detay modalı ---- */
+const STAT_SOURCE={
+  strength:"Antrenman ve güç görevleri", physique:"Antrenman + protein hedefleri",
+  vitality:"Beslenme, uyku ve sağlık rutinleri", discipline:"Görev istikrarı ve rutinler",
+  intelligence:"Kitap okuma ve öğrenme görevleri", career:"Teknik çalışma ve beceri ağacı",
+  wealth:"Finans kontrolleri ve gelir motorları", charisma:"Sosyal aktivite ve hobiler",
+  relationship:"Couple aktiviteleri ve ritüeller", lifestyle:"Ev düzeni, hobiler, deneyimler"
+};
+function openStatDetail(key){
+  const def=CONFIG.STAT_DEFS.find(d=>d[0]===key); const val=state.stats[key]||0; const d=statDelta(key);
+  openModal(`<div class="modal-head"><h3>${def[1]}</h3><button class="x-btn" data-close>${ic("x")}</button></div>
+    <div class="modal-body">
+      <div style="display:flex;align-items:center;gap:16px;margin-bottom:16px">
+        <div class="s-ico" style="width:52px;height:52px">${ic(def[2])}</div>
+        <div><div class="tech" style="font-size:34px">${val}<span class="sub" style="font-size:14px">/100</span></div>
+        <div class="${d>0?"up":d<0?"down":"flat"}" style="font-size:12px">${d>0?"▲ +"+d:d<0?"▼ "+d:"— sabit"} (bu hafta)</div></div>
+      </div>
+      <div class="pbar" style="margin-bottom:16px"><span style="width:${val}%"></span></div>
+      <p class="sub"><b style="color:var(--text)">Bu statı besleyen alanlar:</b><br>${esc(STAT_SOURCE[key])}</p>
+    </div>`);
+}
+
+/* ============================================================================
+   COMMAND CENTER (dashboard)
+   ============================================================================ */
+function weeklyXP(){
+  const days=[];
+  for(let i=6;i>=0;i--){ const d=addDays(new Date(),-i), k=dayKey(d);
+    const sum=state.progression.xpLog.filter(l=>l.k===k).reduce((a,b)=>a+Math.max(0,b.amount),0);
+    days.push({x:DAY_SHORT[(d.getDay()+6)%7], y:sum, label:fmtDate(d)}); }
+  return days;
+}
+function weeklyClearPct(){ let c=0; for(let i=0;i<7;i++){ if(state.progression.dailyClear[dayKey(addDays(new Date(),-i))]) c++; } return Math.round(c/7*100); }
+function systemScore(){
+  const stats=Object.values(state.stats); const avg=stats.length?stats.reduce((a,b)=>a+b,0)/stats.length:0;
+  const wk=weeklyClearPct(); const streakF=Math.min(state.progression.streak,30)/30*100;
+  return clamp(Math.round(avg*0.6+wk*0.25+streakF*0.15),0,100);
+}
+function getTodayCheckIn(){ return state.dailyCheckIns.find(c=>c.k===dayKey()); }
+
+function renderDashboard(){
+  refreshStats();
+  const pr=state.progression, info=calcLevel(pr.totalXP), rank=calcRank(pr.level);
+  const tq=todayQuests(), tqDone=tq.filter(t=>t.completed).length;
+  const dailyPct=tq.length?Math.round(tqDone/tq.length*100):0;
+  const xpPct=Math.round(info.xpIntoLevel/info.xpForNext*100);
+  const ci=getTodayCheckIn();
+  const energy=ci?ci.energy*10:null;
+  const sysScore=systemScore(), weekPct=weeklyClearPct();
+
+  // Stat listesi (sıralı gösterim CONFIG sırası)
+  const statsHTML=CONFIG.STAT_DEFS.map(([k,name,icon])=>{
+    const v=state.stats[k]||0, d=statDelta(k);
+    return `<div class="stat" data-stat="${k}" tabindex="0" role="button" aria-label="${name} ${v}">
+      <div class="s-ico">${ic(icon)}</div>
+      <div class="s-main"><div class="s-top"><span class="s-name">${name}</span>
+        <span><span class="s-val">${v}</span><span class="s-delta ${d>0?"up":d<0?"down":"flat"}">${d>0?"▲"+d:d<0?"▼"+Math.abs(d):"—"}</span></span></div>
+        <div class="pbar"><span style="width:${v}%"></span></div></div>
+      <div class="tip"><b>${name}</b>${esc(STAT_SOURCE[k])}</div></div>`;
+  }).join("");
+
+  // Zayıf 3 stat + odak alan
+  const sorted=CONFIG.STAT_DEFS.map(([k,n])=>({k,n,v:state.stats[k]||0})).sort((a,b)=>a.v-b.v);
+  const weakest=sorted.slice(0,3);
+  const focusStat=weakest[0];
+  const STAT_MODULE={strength:"Body",physique:"Body",vitality:"Nutrition",discipline:"Daily Quests",intelligence:"Mind",career:"Career",wealth:"Wealth",charisma:"Social",relationship:"Relationship",lifestyle:"Home"};
+
+  const recs=generateRecommendations();
+  const recentDone=state.tasks.filter(t=>t.completedAt).sort((a,b)=>new Date(b.completedAt)-new Date(a.completedAt)).slice(0,5);
+  const activeBoss=state.bossMissions.filter(b=>b.status!=="Tamamlandı");
+  const upcoming=state.tasks.filter(t=>t.due&&!t.completed&&new Date(t.due)>=fromKey(dayKey())).sort((a,b)=>new Date(a.due)-new Date(b.due)).slice(0,4);
+
+  $("#view-command").innerHTML=`
+    <div class="view-head"><div><h1>Command Center</h1><p>${fmtLong()}</p></div>
+      <div class="vh-actions">
+        <button class="btn" onclick="openMorningCheckIn()">${ic("moon")} Check-in</button>
+        <button class="btn" onclick="openEveningReview()">${ic("edit")} Gün Değerlendirme</button>
+        <button class="btn btn-primary" onclick="openTaskModal()">${ic("plus")} Görev</button>
+      </div></div>
+
+    <!-- STATUS WINDOW -->
+    <div class="status-window" style="margin-bottom:16px">
+      <div class="sw-top">
+        <div class="rank-sigil"><b>${rank.code}</b><span>Rank</span></div>
+        <div class="sw-id">
+          <h2>FATIH</h2>
+          <div class="rank-line">${rank.label.toUpperCase()} · LEVEL ${pr.level}</div>
+          <div class="lv-line">Sonraki seviyeye ${nf(info.xpForNext-info.xpIntoLevel)} XP</div>
+        </div>
+      </div>
+      <div class="sw-metrics">
+        <div class="swm"><div class="k">Total XP</div><div class="v g" id="dxpTotal">0</div></div>
+        <div class="swm"><div class="k">Streak</div><div class="v w">${pr.streak} <span class="sub" style="font-size:12px">gün</span></div></div>
+        <div class="swm"><div class="k">Sistem Skoru</div><div class="v c">${sysScore}</div></div>
+        <div class="swm"><div class="k">Haftalık Tamam</div><div class="v">${weekPct}%</div></div>
+        <div class="swm"><div class="k">Enerji</div><div class="v">${energy!=null?energy:"—"}</div></div>
+        <div class="swm"><div class="k">7 Gün İstikrar</div><div class="v">${completionRate(7)}%</div></div>
+        <div class="swm"><div class="k">Recovery</div><div class="v g">${pr.recoveryTokens}</div></div>
+        <div class="swm"><div class="k">En İyi Streak</div><div class="v">${pr.bestStreak||0}</div></div>
+      </div>
+      <div class="xp-track"><div class="lbl"><span>Level ${pr.level} İlerleme</span><b>${nf(info.xpIntoLevel)} / ${nf(info.xpForNext)} XP</b></div>
+        <div class="pbar gold"><span style="width:${xpPct}%"></span></div></div>
+    </div>
+
+    <div class="grid g-3" style="margin-bottom:16px">
+      <!-- STATLAR -->
+      <div class="card span-2">
+        <div class="card-title"><h3>Karakter Statları</h3><span class="sub">Son 30 gün</span></div>
+        ${statsHTML}
+      </div>
+      <!-- GÜNLÜK İLERLEME + ÖNERİ -->
+      <div>
+        <div class="card" style="margin-bottom:16px;text-align:center">
+          <div class="card-title" style="justify-content:center"><h3>Günlük İlerleme</h3></div>
+          ${ringSVG(dailyPct,{label:tqDone+"/"+tq.length+" görev"})}
+          <button class="btn btn-block btn-sm" style="margin-top:14px" onclick="router('quests')">Görevleri Aç</button>
+        </div>
+        <div class="card">
+          <div class="card-title"><h3>Sistem Önerileri</h3></div>
+          ${recs.length?recs.slice(0,4).map(r=>`<div class="quest" style="margin-bottom:8px"><span class="t-ico" style="width:18px;color:var(--${r.type==="warn"?"warning":r.type==="success"?"success":"secondary"})">${ic("info")}</span><div class="q-body"><div class="q-title" style="font-size:12.5px">${esc(r.title)}</div><div class="q-desc">${esc(r.msg)}</div></div></div>`).join(""):`<p class="sub">Sistem stabil. Protokolü sürdür.</p>`}
+        </div>
+      </div>
+    </div>
+
+    <div class="grid g-3" style="margin-bottom:16px">
+      <!-- HAFTALIK XP -->
+      <div class="card span-2">
+        <div class="card-title"><h3>Haftalık XP Akışı</h3></div>
+        <div id="dashXPChart"></div>
+      </div>
+      <!-- ZAYIF STATLAR + ODAK -->
+      <div class="card">
+        <div class="card-title"><h3>Odak Alanı</h3></div>
+        <p class="sub" style="margin-bottom:12px">Bu hafta en çok <b style="color:var(--gold)">${focusStat.n}</b> geliştirilmeli.</p>
+        <div class="sub" style="margin-bottom:6px">En zayıf üç stat:</div>
+        ${weakest.map(w=>`<div class="kv"><span class="k">${w.n}</span><span class="v">${w.v}/100 · <a style="color:var(--secondary);cursor:pointer" onclick="router('${(STAT_MODULE[w.k]==='Daily Quests'?'quests':STAT_MODULE[w.k].toLowerCase().replace(' & gentleman','').replace('social','social'))}')">${STAT_MODULE[w.k]}</a></span></div>`).join("")}
+      </div>
+    </div>
+
+    <div class="grid g-3">
+      <!-- BUGÜNKÜ GÖREVLER -->
+      <div class="card span-2">
+        <div class="card-title"><h3>Bugünün Ana Görevleri</h3><button class="btn btn-sm" onclick="openTaskModal()">${ic("plus")}</button></div>
+        ${tq.length?tq.slice(0,7).map(questRow).join(""):emptyState("Bugün için görev yok. Bir günlük görev ekle.","quest")}
+      </div>
+      <!-- YAN PANEL: BOSS + SON + YAKLAŞAN + STREAK -->
+      <div>
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-title"><h3>Devam Eden Boss</h3><button class="btn btn-sm" onclick="router('boss')">Tümü</button></div>
+          ${activeBoss.length?activeBoss.slice(0,1).map(b=>{const pct=bossProgress(b);return `<div><b style="font-family:var(--font-display)">${esc(b.title)}</b><div class="sub" style="margin:6px 0">${b.deadline?"Kalan "+Math.max(0,daysBetween(new Date(),fromKey(b.deadline)))+" gün":""}</div><div class="pbar"><span style="width:${pct}%"></span></div><div class="sub" style="margin-top:5px">${pct}% tamamlandı</div></div>`;}).join(""):emptyState("Aktif boss yok","boss")}
+        </div>
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-title"><h3>Streak & Recovery</h3></div>
+          <div class="tech" style="font-size:32px;color:var(--warning)">${pr.streak}<span class="sub" style="font-size:13px"> gün</span></div>
+          <p class="sub" style="margin:6px 0 12px">Recovery token: <b style="color:var(--gold)">${pr.recoveryTokens}</b></p>
+          <button class="btn btn-sm btn-block" onclick="useRecoveryToken()">${ic("refresh")} Dünü Kurtar</button>
+        </div>
+        <div class="card">
+          <div class="card-title"><h3>Son Tamamlananlar</h3></div>
+          ${recentDone.length?recentDone.map(t=>`<div class="kv"><span class="k">${esc(t.title)}</span><span class="v pill-xp">+${t.xp}</span></div>`).join(""):`<p class="sub">Henüz tamamlanan görev yok.</p>`}
+        </div>
+      </div>
+    </div>`;
+
+  // Sayaç + grafik + olaylar
+  countUp($("#dxpTotal"), pr.totalXP);
+  lineChart($("#dashXPChart"), [{name:"XP",color:"var(--gold)",data:weeklyXP()}], {height:180,yLabel:"XP"});
+  $$("#view-command .stat").forEach(s=>{ s.onclick=()=>openStatDetail(s.dataset.stat); s.onkeydown=e=>{if(e.key==="Enter")openStatDetail(s.dataset.stat);}; });
+}
+
+/* ============================================================================
+   Bölüm H: Weekly Protocol · Body System
+   ============================================================================ */
+const WEEK_CATS=[["work","İş"],["sport","Spor"],["meal","Yemek"],["learn","Öğrenme"],["relation","İlişki"],["social","Sosyal"],["home","Ev"],["rest","Dinlenme"]];
+
+function renderWeekly(){
+  const ws=weekStart(), todayIdx=(now().getDay()+6)%7;
+  const days=[];
+  for(let i=0;i<7;i++){ const d=addDays(ws,i); days.push({i,name:DAY_TR[d.getDay()],date:fmtDate(d),today:i===todayIdx}); }
+  const grid=days.map(d=>{
+    const plan=state.weeklyPlan[d.i]||{};
+    return `<div class="card ${d.today?"":""}" style="${d.today?"border-color:rgba(109,93,252,.5)":""}">
+      <div class="card-title"><h3 style="color:${d.today?"var(--primary)":""}">${d.name}${d.today?" · Bugün":""}</h3><span class="sub">${d.date}</span></div>
+      ${WEEK_CATS.map(([k,l])=>`<div class="field" style="margin-bottom:9px"><label style="font-size:10px">${l}</label>
+        <input type="text" data-day="${d.i}" data-cat="${k}" value="${esc(plan[k]||"")}" placeholder="—" style="padding:7px 10px;font-size:12px"></div>`).join("")}
+    </div>`;
+  }).join("");
+  $("#view-weekly").innerHTML=`
+    <div class="view-head"><div><h1>Weekly Protocol</h1><p>Pazartesi–Pazar · haftalık yapı düzenlenebilir</p></div>
+      <div class="vh-actions"><button class="btn" onclick="loadDefaultWeek()">${ic("refresh")} Örnek Yapıyı Yükle</button></div></div>
+    <div class="grid g-4">${grid}</div>`;
+  // Otomatik kaydet (blur)
+  $$("#view-weekly input[data-day]").forEach(inp=>inp.addEventListener("change",e=>{
+    const d=e.target.dataset.day, c=e.target.dataset.cat;
+    state.weeklyPlan[d]=state.weeklyPlan[d]||{}; state.weeklyPlan[d][c]=e.target.value; saveState();
+  }));
+}
+function loadDefaultWeek(){
+  const def={
+    0:{work:"İş 09-18",sport:"Ağırlık antrenmanı",meal:"Protein odaklı akşam",learn:"20 dk kitap",rest:"Ertesi gün planı"},
+    1:{work:"İş 09-18",sport:"Ağırlık antrenmanı",learn:"Beceri / hobi",home:"Kısa ev düzeni"},
+    2:{work:"İş 09-18",sport:"Ağırlık antrenmanı",relation:"Couple aktivitesi",learn:"Hafif okuma"},
+    3:{work:"İş 09-18",sport:"Ağırlık antrenmanı",learn:"Kariyer / gelir motoru",social:"Mobilite"},
+    4:{work:"İş 09-18",sport:"Spor",social:"Networking",rest:"Hafta değerlendirmesi"},
+    5:{sport:"Poligon / motosiklet / trekking",relation:"Kaliteli aktivite",meal:"Tarif öğrenme"},
+    6:{home:"Temizlik + çamaşır + meal prep",work:"Finans kontrolü",rest:"Stretching + haftalık review"}
+  };
+  state.weeklyPlan=def; saveState(); renderWeekly(); toast("Yüklendi","Örnek haftalık yapı uygulandı.","success");
+}
+
+/* ---- BODY SYSTEM ---- */
+const MEASURE_FIELDS=[
+  ["weight","Kilo (kg)"],["bodyFat","Yağ %"],["waist","Bel (cm)"],["shoulder","Omuz (cm)"],
+  ["chest","Göğüs (cm)"],["arm","Kol (cm)"],["neck","Boyun (cm)"],["hip","Kalça (cm)"],
+  ["leg","Bacak (cm)"],["steps","Adım"],["sleep","Uyku (saat)"],["restHR","Dinlenik Nabız"]
+];
+const HEALTH_ITEMS=[["water","Su hedefi"],["protein","Protein hedefi"],["creatine","Kreatin"],["steps","Adım"],["sleep","Uyku"],["stretch","Stretching"],["workout","Antrenman"],["skincare","Cilt bakımı"],["dental","Diş bakımı"],["smokefree","Dumansız gün"]];
+
+function latestMeasure(){ return state.bodyMeasurements.slice().sort((a,b)=>new Date(b.date)-new Date(a.date))[0]; }
+function measureSeries(field){ return state.bodyMeasurements.slice().sort((a,b)=>new Date(a.date)-new Date(b.date)).filter(m=>m[field]!=null&&m[field]!=="").map(m=>({x:fmtDate(m.date).split(" ").slice(0,2).join(" "),y:Number(m[field]),label:fmtDate(m.date)})); }
+
+function renderBody(){
+  const m=latestMeasure()||{}, g=state.profile.goals;
+  const hk=dayKey(), health=state.healthChecks[hk]||{};
+  // Fizik hedef ilerlemesi
+  const goalPct=(()=>{ if(!m.weight)return 0; const start=70; const cur=Number(m.weight); const tgt=g.weight; const p=(cur-start)/(tgt-start)*100; return clamp(Math.round(p),0,100); })();
+
+  $("#view-body").innerHTML=`
+    <div class="view-head"><div><h1>Body System</h1><p>Estetik fizik · V-taper hedefi</p></div>
+      <div class="vh-actions">
+        <button class="btn" onclick="openWorkoutModal()">${ic("dumbbell")} Antrenman</button>
+        <button class="btn btn-primary" onclick="openMeasureModal()">${ic("plus")} Ölçüm</button>
+      </div></div>
+
+    <div class="grid g-4" style="margin-bottom:16px">
+      ${[["weight","Kilo","kg"],["bodyFat","Yağ","%"],["waist","Bel","cm"],["arm","Kol","cm"]].map(([k,l,u])=>`
+        <div class="card hoverable"><div class="sub">${l}</div><div class="tech" style="font-size:28px">${m[k]!=null&&m[k]!==""?m[k]:"—"}<span class="sub" style="font-size:13px"> ${u}</span></div></div>`).join("")}
+    </div>
+
+    <div class="grid g-3" style="margin-bottom:16px">
+      <div class="card"><div class="card-title"><h3>Kilo Değişimi</h3></div><div id="chWeight"></div></div>
+      <div class="card"><div class="card-title"><h3>Bel Çevresi</h3></div><div id="chWaist"></div></div>
+      <div class="card"><div class="card-title"><h3>Kol Çevresi</h3></div><div id="chArm"></div></div>
+    </div>
+
+    <div class="grid g-3" style="margin-bottom:16px">
+      <!-- Fizik hedefleri -->
+      <div class="card">
+        <div class="card-title"><h3>Fizik Hedefleri</h3></div>
+        <div class="kv"><span class="k">Hedef kilo</span><span class="v">${g.weight} kg</span></div>
+        <div class="kv"><span class="k">Hedef yağ</span><span class="v">%${g.bodyFat}</span></div>
+        <div class="kv"><span class="k">Hedef bel</span><span class="v">${g.waist} cm</span></div>
+        <div class="kv"><span class="k">Hedef kol</span><span class="v">${g.arm} cm</span></div>
+        <div class="kv"><span class="k">Hedef tarih</span><span class="v">${g.targetDate?fmtDate(g.targetDate):"—"}</span></div>
+        <div style="margin-top:12px"><div class="sub" style="margin-bottom:6px">Genel ilerleme: ${goalPct}%</div><div class="pbar gold"><span style="width:${goalPct}%"></span></div></div>
+        <button class="btn btn-sm btn-block" style="margin-top:12px" onclick="openBodyGoalModal()">${ic("edit")} Hedefleri Düzenle</button>
+      </div>
+      <!-- Günlük sağlık checklist -->
+      <div class="card span-2">
+        <div class="card-title"><h3>Günlük Sağlık Protokolü</h3><span class="sub">${fmtDate()}</span></div>
+        <div class="grid g-2 checks">
+          ${HEALTH_ITEMS.map(([k,l])=>`<div class="chk ${health[k]?"on":""}" data-health="${k}"><div class="box">${ic("check")}</div><span>${l}</span></div>`).join("")}
+        </div>
+      </div>
+    </div>
+
+    <!-- Antrenman kayıtları -->
+    <div class="card">
+      <div class="card-title"><h3>Antrenman Kayıtları</h3><span class="sub">${state.workouts.length} kayıt</span></div>
+      ${state.workouts.length?`<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Tarih</th><th>Kas</th><th>Hareket</th><th>Set×Tekrar</th><th>Ağırlık</th><th>RIR</th><th>PR</th><th></th></tr></thead><tbody>
+        ${state.workouts.slice().sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,14).map(w=>`<tr><td>${fmtDate(w.date).split(" ").slice(0,2).join(" ")}</td><td>${esc(w.muscle)}</td><td>${esc(w.exercise)}</td><td>${w.sets}×${w.reps}</td><td class="tech">${w.weight} kg</td><td>${w.rir??"—"}</td><td>${w.pr?'<span class="chip diff-legendary">PR</span>':""}</td><td><button class="btn btn-sm btn-danger" onclick="deleteWorkout('${w.id}')">${ic("trash")}</button></td></tr>`).join("")}
+      </tbody></table></div>`:emptyState("Antrenman kaydı yok. İlk antrenmanını ekle.","dumbbell")}
+    </div>`;
+
+  lineChart($("#chWeight"),[{name:"Kilo",color:"var(--primary)",data:measureSeries("weight")}],{height:150,yLabel:"kg"});
+  lineChart($("#chWaist"),[{name:"Bel",color:"var(--secondary)",data:measureSeries("waist")}],{height:150,yLabel:"cm"});
+  lineChart($("#chArm"),[{name:"Kol",color:"var(--gold)",data:measureSeries("arm")}],{height:150,yLabel:"cm"});
+  $$("#view-body [data-health]").forEach(c=>c.onclick=()=>{
+    const k=c.dataset.health; const day=dayKey(); state.healthChecks[day]=state.healthChecks[day]||{};
+    state.healthChecks[day][k]=!state.healthChecks[day][k]; saveState(); renderBody();
+  });
+}
+function openMeasureModal(){
+  formModal({ title:"Yeni Ölçüm", size:"lg",
+    fields:[{name:"date",label:"Tarih",type:"date",required:true,value:dayKey(),half:true},
+      {name:"water",label:"Su (ml)",type:"number",half:true},
+      ...MEASURE_FIELDS.map(([k,l])=>({name:k,label:l,type:"number",step:"0.1",half:true}))],
+    onSubmit:(v)=>{ state.bodyMeasurements.push({id:uid(),...v}); saveState(); refreshStats(); renderBody(); toast("Ölçüm Eklendi","Vücut verisi kaydedildi.","success"); evaluateAchievements(); }
+  });
+}
+function openBodyGoalModal(){
+  const g=state.profile.goals;
+  formModal({ title:"Fizik Hedefleri",
+    fields:[{name:"weight",label:"Hedef kilo (kg)",type:"number",value:g.weight,half:true},
+      {name:"bodyFat",label:"Hedef yağ %",type:"number",value:g.bodyFat,half:true},
+      {name:"waist",label:"Hedef bel (cm)",type:"number",value:g.waist,half:true},
+      {name:"arm",label:"Hedef kol (cm)",type:"number",value:g.arm,half:true},
+      {name:"targetDate",label:"Hedef tarih",type:"date",value:g.targetDate}],
+    onSubmit:(v)=>{ Object.assign(state.profile.goals,v); saveState(); renderBody(); toast("Güncellendi","Fizik hedefleri kaydedildi.","success"); }
+  });
+}
+function openWorkoutModal(){
+  const muscles=["Push","Pull","Legs","Upper","Lower","Chest","Back","Shoulders","Arms","Core","Mobility","Cardio"];
+  formModal({ title:"Antrenman Kaydı",
+    fields:[{name:"date",label:"Tarih",type:"date",required:true,value:dayKey(),half:true},
+      {name:"muscle",label:"Kas grubu",type:"select",options:muscles,half:true},
+      {name:"exercise",label:"Hareket",type:"text",required:true,placeholder:"Örn. Incline Dumbbell Press"},
+      {name:"sets",label:"Set",type:"number",value:3,half:true},{name:"reps",label:"Tekrar",type:"number",value:10,half:true},
+      {name:"weight",label:"Ağırlık (kg)",type:"number",step:"0.5",half:true},{name:"rir",label:"RIR/RPE",type:"number",half:true},
+      {name:"rest",label:"Dinlenme (sn)",type:"number",half:true},{name:"note",label:"Not",type:"text",half:true}],
+    onSubmit:(v)=>{
+      // PR tespiti: aynı hareketin önceki maks ağırlığı
+      const prev=state.workouts.filter(w=>w.exercise.toLowerCase()===String(v.exercise).toLowerCase());
+      const maxPrev=prev.reduce((m,w)=>Math.max(m,Number(w.weight)||0),0);
+      v.pr = (Number(v.weight)||0) > maxPrev && prev.length>0;
+      state.workouts.push({id:uid(),...v});
+      if(v.pr){ addXP(50,"PR: "+v.exercise); notify("PR!",v.exercise+" · yeni rekor","level"); toast("PR Kırıldı!",`${v.exercise} · ${v.weight} kg`,"gold"); }
+      else addXP(25,"Antrenman");
+      saveState(); refreshStats(); evaluateAchievements(); updateTopbar(); renderBody();
+      toast("Antrenman Eklendi",v.exercise,"success");
+    }
+  });
+}
+function deleteWorkout(id){ state.workouts=state.workouts.filter(w=>w.id!==id); saveState(); refreshStats(); renderBody(); }
+
+/* ============================================================================
+   Bölüm I: Nutrition System · Mind System
+   ============================================================================ */
+function todayNutri(){ const k=dayKey(); if(!state.nutritionLog[k]) state.nutritionLog[k]={kcal:0,protein:0,carb:0,fat:0,fiber:0,water:0,items:[]}; return state.nutritionLog[k]; }
+const MEAL_TYPES=["Kahvaltı","Öğle","Akşam","Ara Öğün","Supplement"];
+
+function renderNutrition(){
+  const t=state.nutritionTargets, log=todayNutri();
+  const macro=(k,label,unit,color)=>{ const v=log[k]||0, tg=t[k]||1, pct=clamp(Math.round(v/tg*100),0,100);
+    return `<div class="card"><div class="sub">${label}</div><div class="tech" style="font-size:24px">${nf(v)}<span class="sub" style="font-size:12px">/${nf(tg)} ${unit}</span></div>
+      <div class="pbar ${color}" style="margin-top:8px"><span style="width:${pct}%"></span></div></div>`; };
+
+  const recipes=state.recipes;
+  const recipeCard=(r)=>{ const mast=recipeMastery(r), starMap={Discovered:1,Tried:2,Learned:3,Mastered:5};
+    return `<div class="card hoverable"><div class="card-title"><h3 style="text-transform:none;color:var(--text);font-size:14px">${esc(r.name)}</h3>
+      <span class="rec-star">${[1,2,3,4,5].map(i=>`<i class="${i<=(starMap[mast]||1)?"on":""}"></i>`).join("")}</span></div>
+      <div class="q-meta" style="margin-bottom:10px"><span class="chip">${esc(r.meal)}</span><span class="pill-xp">${r.protein}g protein</span><span class="chip">${r.kcal} kcal</span>${r.favorite?'<span class="chip diff-legendary">★</span>':""}</div>
+      <div class="sub" style="margin-bottom:8px">${mast} · ${r.timesCooked||0} kez yapıldı</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn btn-sm" onclick="viewRecipe('${r.id}')">${ic("book")} Tarif</button>
+        <button class="btn btn-sm btn-primary" onclick="cookRecipe('${r.id}')">${ic("check")} Yaptım</button>
+        <button class="btn btn-sm" onclick="addRecipeToShopping('${r.id}')">${ic("cart")}</button>
+      </div></div>`; };
+
+  const shop=state.shopping, shopTotal=shop.filter(s=>!s.bought).reduce((a,b)=>a+(Number(b.price)||0),0);
+
+  $("#view-nutrition").innerHTML=`
+    <div class="view-head"><div><h1>Nutrition System</h1><p>Protein odaklı beslenme protokolü · ${fmtDate()}</p></div>
+      <div class="vh-actions">
+        <button class="btn" onclick="openTargetsModal()">${ic("edit")} Hedefler</button>
+        <button class="btn btn-primary" onclick="openMealModal()">${ic("plus")} Öğün Ekle</button>
+      </div></div>
+
+    <div class="grid g-4" style="margin-bottom:16px">
+      ${macro("protein","Protein","g","")}${macro("kcal","Kalori","kcal","gold")}${macro("carb","Karbonhidrat","g","")}${macro("fat","Yağ","g","")}
+    </div>
+    <div class="grid g-2" style="margin-bottom:16px">
+      ${macro("fiber","Lif","g","green")}${macro("water","Su","ml","green")}
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title"><h3>Bugünkü Öğünler</h3></div>
+      ${log.items&&log.items.length?log.items.map((it,i)=>`<div class="kv"><span class="k">${esc(it.meal)} · ${esc(it.name)}</span><span class="v">${it.protein||0}g P · ${it.kcal||0} kcal <button class="btn btn-sm btn-danger" style="margin-left:8px" onclick="removeMeal(${i})">${ic("trash")}</button></span></div>`).join(""):`<p class="sub">Bugün öğün eklenmedi.</p>`}
+    </div>
+
+    <div class="grid g-3">
+      <div class="span-2">
+        <div class="view-head" style="margin-bottom:12px"><h1 style="font-size:16px;font-family:var(--font-body);font-weight:700">Tarif Kütüphanesi</h1>
+          <button class="btn btn-sm" onclick="openRecipeModal()">${ic("plus")} Tarif</button></div>
+        <div class="grid g-2">${recipes.length?recipes.map(recipeCard).join(""):emptyState("Tarif yok","nutrition")}</div>
+      </div>
+      <div>
+        <div class="card">
+          <div class="card-title"><h3>Alışveriş Listesi</h3></div>
+          <div style="display:flex;gap:6px;margin-bottom:12px">
+            <input type="text" id="shopInput" placeholder="Ürün ekle..." style="flex:1;padding:8px 10px;border-radius:9px;background:var(--surface);border:1px solid var(--border);color:var(--text);font-size:13px">
+            <button class="btn btn-sm btn-primary" onclick="quickAddShop()">${ic("plus")}</button>
+          </div>
+          ${shop.length?shop.map(s=>`<div class="chk ${s.bought?"on":""}" onclick="toggleShop('${s.id}')" style="cursor:pointer"><div class="box">${ic("check")}</div><span>${esc(s.name)}${s.price?` · ${money(s.price)}`:""}</span></div>`).join(""):`<p class="sub">Liste boş.</p>`}
+          ${shop.length?`<div class="kv" style="margin-top:10px"><span class="k">Tahmini toplam</span><span class="v" style="color:var(--gold)">${money(shopTotal)}</span></div>
+            <button class="btn btn-sm btn-block" style="margin-top:8px" onclick="clearShop()">${ic("trash")} Listeyi Temizle</button>`:""}
+        </div>
+      </div>
+    </div>`;
+  const si=$("#shopInput"); if(si) si.addEventListener("keydown",e=>{if(e.key==="Enter")quickAddShop();});
+}
+function recipeMastery(r){ const n=r.timesCooked||0; if(n>=7)return"Mastered"; if(n>=3)return"Learned"; if(n>=1)return"Tried"; return"Discovered"; }
+function openTargetsModal(){
+  const t=state.nutritionTargets;
+  formModal({ title:"Günlük Makro Hedefleri",
+    fields:[{name:"kcal",label:"Kalori",type:"number",value:t.kcal,half:true},{name:"protein",label:"Protein (g)",type:"number",value:t.protein,half:true},
+      {name:"carb",label:"Karbonhidrat (g)",type:"number",value:t.carb,half:true},{name:"fat",label:"Yağ (g)",type:"number",value:t.fat,half:true},
+      {name:"fiber",label:"Lif (g)",type:"number",value:t.fiber,half:true},{name:"water",label:"Su (ml)",type:"number",value:t.water,half:true}],
+    onSubmit:(v)=>{ Object.assign(state.nutritionTargets,v); saveState(); renderNutrition(); toast("Güncellendi","Makro hedefleri kaydedildi.","success"); }
+  });
+}
+function openMealModal(){
+  formModal({ title:"Öğün Ekle",
+    fields:[{name:"meal",label:"Öğün",type:"select",options:MEAL_TYPES,half:true},{name:"name",label:"Yemek",type:"text",required:true,half:true},
+      {name:"kcal",label:"Kalori",type:"number",half:true},{name:"protein",label:"Protein (g)",type:"number",half:true},
+      {name:"carb",label:"Karb (g)",type:"number",half:true},{name:"fat",label:"Yağ (g)",type:"number",half:true},
+      {name:"water",label:"Su (ml)",type:"number",half:true},{name:"fiber",label:"Lif (g)",type:"number",half:true}],
+    onSubmit:(v)=>{ const log=todayNutri(); log.items.push(v);
+      ["kcal","protein","carb","fat","fiber","water"].forEach(k=>log[k]=(log[k]||0)+(Number(v[k])||0));
+      addXP(10,"Beslenme kaydı"); saveState(); refreshStats(); updateTopbar(); renderNutrition(); toast("Öğün Eklendi",v.name,"success"); }
+  });
+}
+function removeMeal(i){ const log=todayNutri(); const it=log.items[i]; if(!it)return; ["kcal","protein","carb","fat","fiber","water"].forEach(k=>log[k]=Math.max(0,(log[k]||0)-(Number(it[k])||0))); log.items.splice(i,1); saveState(); renderNutrition(); }
+function cookRecipe(id){ const r=state.recipes.find(x=>x.id===id); if(!r)return; const before=recipeMastery(r); r.timesCooked=(r.timesCooked||0)+1; const after=recipeMastery(r);
+  let xp=15; if(after==="Learned"&&before!=="Learned")xp=50; if(after==="Mastered")xp=100; addXP(xp,"Tarif: "+r.name);
+  if(after!==before){ notify("Tarif "+after,r.name,"success"); toast("Tarif "+after,`${r.name} · +${xp} XP`,"gold"); } else toast("Kaydedildi",`${r.name} yapıldı · +${xp} XP`,"success");
+  saveState(); refreshStats(); evaluateAchievements(); updateTopbar(); renderNutrition(); }
+function viewRecipe(id){ const r=state.recipes.find(x=>x.id===id); if(!r)return;
+  openModal(`<div class="modal-head"><h3>${esc(r.name)}</h3><button class="x-btn" data-close>${ic("x")}</button></div>
+    <div class="modal-body">
+      <div class="q-meta" style="margin-bottom:14px"><span class="chip">${esc(r.meal)}</span><span class="pill-xp">${r.protein}g protein</span><span class="chip">${r.kcal} kcal</span><span class="chip">${recipeMastery(r)}</span></div>
+      <b class="sub" style="color:var(--text)">Malzemeler</b><ul style="margin:8px 0 16px 18px;color:var(--text-2);font-size:13px">${(r.ingredients||[]).map(i=>`<li>${esc(i)}</li>`).join("")||"<li>—</li>"}</ul>
+      <b class="sub" style="color:var(--text)">Yapılış</b><ol style="margin:8px 0 0 18px;color:var(--text-2);font-size:13px">${(r.steps||[]).map(s=>`<li style="margin-bottom:5px">${esc(s)}</li>`).join("")||"<li>—</li>"}</ol>
+    </div>
+    <div class="modal-foot"><button class="btn btn-primary" onclick="cookRecipe('${r.id}');closeModal()">${ic("check")} Yaptım</button></div>`,{size:"lg"});
+}
+function openRecipeModal(){
+  formModal({ title:"Yeni Tarif", size:"lg",
+    fields:[{name:"name",label:"Tarif adı",type:"text",required:true},{name:"meal",label:"Öğün",type:"select",options:MEAL_TYPES,half:true},
+      {name:"protein",label:"Protein (g)",type:"number",half:true},{name:"kcal",label:"Kalori",type:"number",half:true},{name:"carb",label:"Karb (g)",type:"number",half:true},
+      {name:"ingredients",label:"Malzemeler (virgülle)",type:"textarea"},{name:"steps",label:"Adımlar (satır satır)",type:"textarea"}],
+    onSubmit:(v)=>{ state.recipes.push({id:uid(),name:v.name,meal:v.meal,protein:Number(v.protein)||0,kcal:Number(v.kcal)||0,carb:Number(v.carb)||0,fat:0,timesCooked:0,favorite:false,
+      ingredients:(v.ingredients||"").split(",").map(s=>s.trim()).filter(Boolean),steps:(v.steps||"").split("\n").map(s=>s.trim()).filter(Boolean)});
+      saveState(); renderNutrition(); toast("Tarif Eklendi",v.name,"success"); }
+  });
+}
+function quickAddShop(){ const inp=$("#shopInput"); if(!inp||!inp.value.trim())return; state.shopping.push({id:uid(),name:inp.value.trim(),bought:false}); saveState(); renderNutrition(); }
+function toggleShop(id){ const s=state.shopping.find(x=>x.id===id); if(s){s.bought=!s.bought; saveState(); renderNutrition();} }
+function clearShop(){ confirmModal("Listeyi Temizle","Alışveriş listesi tamamen silinsin mi?",()=>{ state.shopping=[]; saveState(); renderNutrition(); },{danger:true,yesLabel:"Temizle"}); }
+function addRecipeToShopping(id){ const r=state.recipes.find(x=>x.id===id); if(!r)return; (r.ingredients||[]).forEach(i=>state.shopping.push({id:uid(),name:i,bought:false,recipe:r.name})); saveState(); toast("Eklendi",`${r.name} malzemeleri listeye eklendi.`,"success"); if(activeView==="nutrition")renderNutrition(); }
+
+/* ---- MIND SYSTEM ---- */
+const BOOK_CATS=["Psikoloji","Finans","Liderlik","Biyografi","Tarih","İletişim","Felsefe","Kariyer","İlişki","Kurgu"];
+function renderMind(){
+  const books=state.books, done=books.filter(b=>b.status==="Bitti").length;
+  const yearGoal=state.profile.readingGoal||24;
+  const bookCard=(b)=>{ const pct=b.pages?clamp(Math.round((b.read||0)/b.pages*100),0,100):0;
+    return `<div class="card hoverable"><div class="card-title"><h3 style="text-transform:none;color:var(--text);font-size:14px">${esc(b.title)}</h3>
+      <span class="chip ${b.status==="Bitti"?"diff-easy":b.status==="Okunuyor"?"diff-normal":""}">${esc(b.status)}</span></div>
+      <div class="sub" style="margin-bottom:8px">${esc(b.author||"")} · ${esc(b.category||"")}</div>
+      <div class="pbar"><span style="width:${pct}%"></span></div>
+      <div class="sub" style="margin:6px 0 10px">${b.read||0}/${b.pages||"?"} sayfa · ${pct}%</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn btn-sm" onclick="updateBookProgress('${b.id}')">${ic("book")} Sayfa</button>
+        ${b.status!=="Bitti"?`<button class="btn btn-sm btn-primary" onclick="finishBook('${b.id}')">${ic("check")} Bitir</button>`:""}
+        <button class="btn btn-sm btn-danger" onclick="deleteBook('${b.id}')">${ic("trash")}</button>
+      </div></div>`; };
+
+  const learning=state.learningItems;
+  $("#view-mind").innerHTML=`
+    <div class="view-head"><div><h1>Mind System</h1><p>Okuma & öğrenme · Yıllık hedef: ${done}/${yearGoal} kitap</p></div>
+      <div class="vh-actions">
+        <button class="btn" onclick="openLearningModal()">${ic("plus")} Öğrenme Görevi</button>
+        <button class="btn btn-primary" onclick="openBookModal()">${ic("plus")} Kitap</button>
+      </div></div>
+    <div class="grid g-4" style="margin-bottom:16px">
+      <div class="card"><div class="sub">Bitirilen</div><div class="tech" style="font-size:28px">${done}</div></div>
+      <div class="card"><div class="sub">Okunuyor</div><div class="tech" style="font-size:28px">${books.filter(b=>b.status==="Okunuyor").length}</div></div>
+      <div class="card"><div class="sub">Yıllık Hedef</div><div class="tech" style="font-size:28px">${yearGoal}</div></div>
+      <div class="card"><div class="sub">Hedef İlerleme</div><div class="tech" style="font-size:28px">${Math.round(done/yearGoal*100)}%</div></div>
+    </div>
+    <div class="grid g-3" style="margin-bottom:16px">${books.length?books.map(bookCard).join(""):emptyState("Kitap yok. İlk kitabını ekle.","book")}</div>
+    <div class="card">
+      <div class="card-title"><h3>Learning Quests</h3></div>
+      ${learning.length?learning.map(l=>`<div class="chk ${l.done?"on":""}" onclick="toggleLearning('${l.id}')" style="cursor:pointer"><div class="box">${ic("check")}</div><span>${esc(l.title)} <span class="chip" style="margin-left:6px">${esc(l.type||"")}</span></span></div>`).join(""):`<p class="sub">Öğrenme görevi yok. Kurs, video veya araştırma ekle.</p>`}
+    </div>`;
+}
+function openBookModal(){
+  formModal({ title:"Yeni Kitap",
+    fields:[{name:"title",label:"Kitap adı",type:"text",required:true},{name:"author",label:"Yazar",type:"text",half:true},
+      {name:"category",label:"Kategori",type:"select",options:BOOK_CATS,half:true},{name:"pages",label:"Toplam sayfa",type:"number",half:true},
+      {name:"read",label:"Okunan sayfa",type:"number",value:0,half:true},{name:"status",label:"Durum",type:"select",options:["Planlandı","Okunuyor","Bitti"],value:"Okunuyor",half:true},
+      {name:"targetEnd",label:"Hedef bitiş",type:"date",half:true}],
+    onSubmit:(v)=>{ state.books.push({id:uid(),notes:"",quotes:"",lastRead:dayKey(),...v}); saveState(); renderMind(); toast("Kitap Eklendi",v.title,"success"); }
+  });
+}
+function updateBookProgress(id){ const b=state.books.find(x=>x.id===id); if(!b)return;
+  formModal({ title:"Sayfa Güncelle · "+b.title, fields:[{name:"read",label:"Okunan sayfa",type:"number",value:b.read||0,required:true}],
+    onSubmit:(v)=>{ b.read=Number(v.read)||0; b.lastRead=dayKey(); if(b.status==="Planlandı")b.status="Okunuyor"; if(b.pages&&b.read>=b.pages){finishBook(id);return;} addXP(10,"Okuma"); saveState(); refreshStats(); updateTopbar(); renderMind(); toast("Güncellendi",b.title,"success"); } });
+}
+function finishBook(id){ const b=state.books.find(x=>x.id===id); if(!b)return; b.status="Bitti"; b.read=b.pages||b.read; b.lastRead=dayKey(); addXP(100,"Kitap bitti: "+b.title); notify("Kitap Tamamlandı",b.title,"level"); toast("Kitap Bitti",`${b.title} · +100 XP`,"gold"); saveState(); refreshStats(); evaluateAchievements(); updateTopbar(); renderMind(); }
+function deleteBook(id){ state.books=state.books.filter(b=>b.id!==id); saveState(); renderMind(); }
+function openLearningModal(){ formModal({ title:"Öğrenme Görevi",
+  fields:[{name:"title",label:"Başlık",type:"text",required:true},{name:"type",label:"Tür",type:"select",options:["Kurs","Video","Sertifika","Konu","Araştırma","Not","Proje"]}],
+  onSubmit:(v)=>{ state.learningItems.push({id:uid(),done:false,...v}); saveState(); renderMind(); toast("Eklendi",v.title,"success"); } }); }
+function toggleLearning(id){ const l=state.learningItems.find(x=>x.id===id); if(l){ l.done=!l.done; if(l.done)addXP(25,"Öğrenme: "+l.title); else addXP(-25,"geri"); saveState(); refreshStats(); updateTopbar(); renderMind(); } }
+
+/* ============================================================================
+   Bölüm J: Career System · Wealth System
+   ============================================================================ */
+const SKILL_LEVELS=["Novice","Beginner","Competent","Advanced","Expert","Master"];
+function renderCareer(){
+  const skills=state.careerSkills;
+  const avg=skills.length?Math.round(skills.reduce((a,b)=>a+(b.current||0),0)/skills.length/5*100):0;
+  const node=(s)=>{ const lv=s.current||0, pct=Math.round(lv/5*100);
+    return `<div class="skill-node"><div class="sn-top"><b>${esc(s.name)}</b><span class="sn-lv">${SKILL_LEVELS[lv]}</span></div>
+      <div class="pbar" style="margin-bottom:8px"><span style="width:${pct}%"></span></div>
+      <div class="sub" style="margin-bottom:8px;font-size:11px">Hedef: ${SKILL_LEVELS[s.target||5]}</div>
+      <div style="display:flex;gap:6px">
+        ${lv<5?`<button class="btn btn-sm btn-primary" onclick="levelUpSkill('${s.id}')">${ic("plus")} Seviye</button>`:`<span class="chip diff-legendary">Master</span>`}
+        <button class="btn btn-sm btn-danger" onclick="deleteSkill('${s.id}')">${ic("trash")}</button>
+      </div></div>`; };
+  const careerTasks=["Günlük 30 dk teknik çalışma","Haftada bir mini proje","Ayda bir portföy çıktısı","Kod inceleme","Teknik not çıkarma","UI/UX benchmark analizi","Angular component geliştirme","Design system çalışması"];
+  $("#view-career").innerHTML=`
+    <div class="view-head"><div><h1>Career System</h1><p>TSE · yazılım, UI/UX, Angular & TypeScript · beceri ağacı</p></div>
+      <div class="vh-actions"><button class="btn btn-primary" onclick="openSkillModal()">${ic("plus")} Beceri</button></div></div>
+    <div class="grid g-4" style="margin-bottom:16px">
+      <div class="card span-2"><div class="card-title"><h3>Genel Teknik Seviye</h3></div>
+        <div class="tech" style="font-size:34px;color:var(--secondary)">${avg}%</div>
+        <div class="pbar" style="margin-top:10px"><span style="width:${avg}%"></span></div></div>
+      <div class="card"><div class="sub">Beceri Sayısı</div><div class="tech" style="font-size:28px">${skills.length}</div></div>
+      <div class="card"><div class="sub">Master Seviye</div><div class="tech" style="font-size:28px">${skills.filter(s=>s.current>=5).length}</div></div>
+    </div>
+    <div class="card" style="margin-bottom:16px"><div class="card-title"><h3>Skill Tree</h3></div>
+      <div class="stree">${skills.length?skills.map(node).join(""):emptyState("Beceri yok","career")}</div></div>
+    <div class="card"><div class="card-title"><h3>Kariyer Görevleri</h3><span class="sub">Kişisel gelişim & öğrenme odaklı</span></div>
+      ${careerTasks.map(t=>`<div class="quest"><div class="q-body"><div class="q-title" style="font-size:13px">${esc(t)}</div></div><div class="q-actions"><button onclick="quickCareerTask('${esc(t).replace(/'/g,"")}')" aria-label="Göreve ekle">${ic("plus")}</button></div></div>`).join("")}
+      <p class="sub" style="margin-top:10px;font-size:11px">Not: Bu alan kişisel gelişim ve öğrenme odaklıdır; harici ticari yazılım işi kapsamaz.</p></div>`;
+}
+function openSkillModal(){ formModal({ title:"Yeni Beceri",
+  fields:[{name:"name",label:"Beceri",type:"text",required:true,placeholder:"Örn. Angular"},
+    {name:"current",label:"Mevcut seviye",type:"select",options:SKILL_LEVELS.map((l,i)=>[i,l]),value:0,half:true},
+    {name:"target",label:"Hedef seviye",type:"select",options:SKILL_LEVELS.map((l,i)=>[i,l]),value:5,half:true}],
+  onSubmit:(v)=>{ state.careerSkills.push({id:uid(),name:v.name,current:Number(v.current),target:Number(v.target)}); saveState(); refreshStats(); renderCareer(); toast("Beceri Eklendi",v.name,"success"); } }); }
+function levelUpSkill(id){ const s=state.careerSkills.find(x=>x.id===id); if(!s)return; if(s.current<5){ s.current++; addXP(50,"Beceri: "+s.name); notify("Beceri Seviyesi",`${s.name} → ${SKILL_LEVELS[s.current]}`,"level"); toast("Level Up",`${s.name} · ${SKILL_LEVELS[s.current]} · +50 XP`,"gold"); saveState(); refreshStats(); evaluateAchievements(); updateTopbar(); renderCareer(); } }
+function deleteSkill(id){ state.careerSkills=state.careerSkills.filter(s=>s.id!==id); saveState(); refreshStats(); renderCareer(); }
+function quickCareerTask(title){ openTaskModal({title,category:"career",difficulty:"normal",type:"daily"}); }
+
+/* ---- WEALTH SYSTEM ---- */
+function renderWealth(){
+  const snaps=state.finance.snapshots.slice().sort((a,b)=>new Date(a.date)-new Date(b.date));
+  const s=snaps[snaps.length-1]||{};
+  const savingsRate=s.income?Math.round(((s.savings||0)+(s.investment||0))/s.income*100):0;
+  const engines=state.finance.engines;
+  const finTasks=["Haftalık harcama kontrolü","Aylık bütçe hazırlama","Kredi kartı ekstresi kontrolü","Yatırım kaydı","Acil durum fonu ilerlemesi","Gereksiz abonelik kontrolü"];
+  const engineCard=(e,i)=>`<div class="engine"><div class="e-top"><b>${esc(e.name)}</b><span class="chip ${e.status==="Aktif"?"diff-easy":""}">${esc(e.status||"—")}</span></div>
+    <div class="kv"><span class="k">Aylık hedef</span><span class="v">${money(e.monthlyTarget)}</span></div>
+    <div class="kv"><span class="k">Gerçekleşen</span><span class="v" style="color:var(--gold)">${money(e.actual)}</span></div>
+    <div class="kv"><span class="k">Çalışılan saat</span><span class="v">${e.hours||0} sa</span></div>
+    <div class="kv"><span class="k">Öğrenme</span><span class="v">${esc(e.learnLevel||"—")}</span></div>
+    <div class="kv"><span class="k">Risk</span><span class="v">${esc(e.risk||"—")}</span></div>
+    <div class="kv"><span class="k">Sonraki aksiyon</span><span class="v" style="max-width:150px;text-align:right">${esc(e.nextAction||"—")}</span></div>
+    <button class="btn btn-sm btn-block" style="margin-top:10px" onclick="editEngine(${i})">${ic("edit")} Düzenle</button></div>`;
+
+  $("#view-wealth").innerHTML=`
+    <div class="view-head"><div><h1>Wealth System</h1><p>Takip ve kişisel planlama · aylık yatırım hedefi</p></div>
+      <div class="vh-actions"><button class="btn btn-primary" onclick="openSnapshotModal()">${ic("plus")} Finans Kaydı</button></div></div>
+    <div class="grid g-4" style="margin-bottom:16px">
+      <div class="card"><div class="sub">Net Varlık</div><div class="tech" style="font-size:24px;color:var(--gold)">${money(s.netWorth)}</div></div>
+      <div class="card"><div class="sub">Tasarruf Oranı</div><div class="tech" style="font-size:24px">${savingsRate}%</div></div>
+      <div class="card"><div class="sub">Acil Durum Fonu</div><div class="tech" style="font-size:24px">${money(s.emergency)}</div></div>
+      <div class="card"><div class="sub">Toplam Yatırım</div><div class="tech" style="font-size:24px">${money(s.investment)}</div></div>
+    </div>
+    <div class="grid g-3" style="margin-bottom:16px">
+      <div class="card span-2"><div class="card-title"><h3>Net Varlık Değişimi</h3></div><div id="chNet"></div></div>
+      <div class="card"><div class="card-title"><h3>Son Kayıt</h3></div>
+        ${s.date?`<div class="kv"><span class="k">Gelir</span><span class="v">${money(s.income)}</span></div>
+        <div class="kv"><span class="k">Sabit gider</span><span class="v">${money(s.fixed)}</span></div>
+        <div class="kv"><span class="k">Değişken gider</span><span class="v">${money(s.variable)}</span></div>
+        <div class="kv"><span class="k">Borç</span><span class="v">${money(s.debt)}</span></div>
+        <div class="kv"><span class="k">Tasarruf</span><span class="v">${money(s.savings)}</span></div>`:`<p class="sub">Kayıt yok.</p>`}
+      </div>
+    </div>
+    <div class="view-head" style="margin-bottom:12px"><h1 style="font-size:16px;font-family:var(--font-body);font-weight:700">Gelir Motorları</h1></div>
+    <div class="grid g-3" style="margin-bottom:16px">${engines.map(engineCard).join("")}</div>
+    <div class="card"><div class="card-title"><h3>Finans Görevleri</h3></div>
+      ${finTasks.map(t=>`<div class="quest"><div class="q-body"><div class="q-title" style="font-size:13px">${esc(t)}</div></div><div class="q-actions"><button onclick="openTaskModal({title:'${esc(t).replace(/'/g,"")}',category:'wealth',type:'weekly'})">${ic("plus")}</button></div></div>`).join("")}
+      <p class="sub" style="margin-top:10px;font-size:11px">Uyarı: Bu sistem finansal tavsiye vermez; yalnızca takip ve kişisel planlama amaçlıdır.</p></div>`;
+  lineChart($("#chNet"),[{name:"Net Varlık",color:"var(--gold)",data:snaps.map(x=>({x:fmtDate(x.date).split(" ").slice(0,2).join(" "),y:Number(x.netWorth)||0,label:fmtDate(x.date)}))}],{height:160,yLabel:"₺"});
+}
+function openSnapshotModal(){ formModal({ title:"Finans Kaydı", size:"lg",
+  fields:[{name:"date",label:"Tarih",type:"date",required:true,value:dayKey(),half:true},{name:"income",label:"Aylık gelir",type:"number",half:true},
+    {name:"fixed",label:"Sabit gider",type:"number",half:true},{name:"variable",label:"Değişken gider",type:"number",half:true},
+    {name:"debt",label:"Borç",type:"number",half:true},{name:"savings",label:"Tasarruf",type:"number",half:true},
+    {name:"investment",label:"Yatırım",type:"number",half:true},{name:"emergency",label:"Acil durum fonu",type:"number",half:true},
+    {name:"netWorth",label:"Net varlık",type:"number",half:true}],
+  onSubmit:(v)=>{ state.finance.snapshots.push({...v}); addXP(25,"Finans kontrolü"); saveState(); refreshStats(); evaluateAchievements(); updateTopbar(); renderWealth(); toast("Kaydedildi","Finansal kontrol eklendi · +25 XP","success"); } }); }
+function editEngine(i){ const e=state.finance.engines[i]; if(!e)return;
+  formModal({ title:e.name, fields:[{name:"status",label:"Durum",type:"select",options:["Aktif","Hazırlık","Pasif"],value:e.status,half:true},
+    {name:"monthlyTarget",label:"Aylık hedef",type:"number",value:e.monthlyTarget,half:true},{name:"actual",label:"Gerçekleşen",type:"number",value:e.actual,half:true},
+    {name:"hours",label:"Çalışılan saat",type:"number",value:e.hours,half:true},{name:"learnLevel",label:"Öğrenme seviyesi",type:"text",value:e.learnLevel,half:true},
+    {name:"risk",label:"Risk",type:"select",options:["Düşük","Orta","Yüksek"],value:e.risk,half:true},{name:"nextAction",label:"Sonraki aksiyon",type:"text",value:e.nextAction}],
+  onSubmit:(v)=>{ Object.assign(e,v); saveState(); refreshStats(); renderWealth(); toast("Güncellendi",e.name,"success"); } }); }
+
+/* ============================================================================
+   Bölüm K: Skills & Hobbies · Relationship · Social & Gentleman · Home
+   ============================================================================ */
+const HOBBY_CATS=["Combat","Precision","Riding","Outdoor","Social","Gentleman","Adventure"];
+function renderHobbies(){
+  const hobbies=state.hobbies;
+  const card=(h)=>`<div class="hobby-card"><div class="b-head"><h4 style="font-family:var(--font-display);font-size:15px">${esc(h.name)}</h4><span class="chip">${esc(h.category)}</span></div>
+    <div class="q-meta" style="margin:8px 0"><span class="chip">${esc(h.level||"Başlangıç")}</span><span class="chip">${h.sessions||0} seans</span><span class="chip">${h.hours||0} sa</span>${h.soloCouple?`<span class="chip">${esc(h.soloCouple)}</span>`:""}</div>
+    ${h.milestone?`<div class="sub" style="margin-bottom:8px">Sonraki: ${esc(h.milestone)}</div>`:""}
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="btn btn-sm btn-primary" onclick="logHobby('${h.id}')">${ic("plus")} Seans</button>
+      <button class="btn btn-sm" onclick="editHobby('${h.id}')">${ic("edit")}</button>
+      <button class="btn btn-sm btn-danger" onclick="deleteHobby('${h.id}')">${ic("trash")}</button></div></div>`;
+  const grouped=HOBBY_CATS.map(cat=>{ const list=hobbies.filter(h=>h.category===cat); if(!list.length)return"";
+    return `<div style="margin-bottom:20px"><div class="view-head" style="margin-bottom:10px"><h1 style="font-size:15px;font-family:var(--font-body);font-weight:700;color:var(--text-2)">${cat}</h1></div><div class="grid g-3">${list.map(card).join("")}</div></div>`; }).join("");
+  $("#view-hobbies").innerHTML=`
+    <div class="view-head"><div><h1>Skills & Hobbies</h1><p>Çok yönlülük · deneyim · gerçek yetkinlik</p></div>
+      <div class="vh-actions"><button class="btn btn-primary" onclick="openHobbyModal()">${ic("plus")} Hobi / Beceri</button></div></div>
+    <div class="grid g-4" style="margin-bottom:20px">
+      <div class="card"><div class="sub">Aktif Hobi</div><div class="tech" style="font-size:28px">${hobbies.length}</div></div>
+      <div class="card"><div class="sub">Toplam Seans</div><div class="tech" style="font-size:28px">${hobbies.reduce((a,b)=>a+(b.sessions||0),0)}</div></div>
+      <div class="card"><div class="sub">Toplam Saat</div><div class="tech" style="font-size:28px">${hobbies.reduce((a,b)=>a+(b.hours||0),0)}</div></div>
+      <div class="card"><div class="sub">Kategori</div><div class="tech" style="font-size:28px">${new Set(hobbies.map(h=>h.category)).size}</div></div>
+    </div>
+    ${hobbies.length?grouped:emptyState("Hobi yok. İlk beceri alanını ekle.","hobby")}`;
+}
+function openHobbyModal(h){ const editing=!!h; h=h||{};
+  formModal({ title:editing?"Hobi Düzenle":"Yeni Hobi / Beceri",
+    fields:[{name:"name",label:"Ad",type:"text",required:true,value:h.name},{name:"category",label:"Kategori",type:"select",options:HOBBY_CATS,value:h.category,half:true},
+      {name:"level",label:"Beceri seviyesi",type:"text",value:h.level,placeholder:"Başlangıç",half:true},
+      {name:"milestone",label:"Sonraki milestone",type:"text",value:h.milestone,half:true},{name:"soloCouple",label:"Solo / Couple",type:"select",options:["Solo","Couple","Her ikisi"],value:h.soloCouple,half:true},
+      {name:"place",label:"İlgili mekan",type:"text",value:h.place,half:true},{name:"notes",label:"Notlar",type:"textarea",value:h.notes}],
+    onSubmit:(v)=>{ if(editing){ Object.assign(h,v); } else state.hobbies.push({id:uid(),sessions:0,hours:0,spent:0,start:dayKey(),...v}); saveState(); refreshStats(); renderHobbies(); toast(editing?"Güncellendi":"Eklendi",v.name,"success"); } });
+}
+function editHobby(id){ openHobbyModal(state.hobbies.find(h=>h.id===id)); }
+function logHobby(id){ const h=state.hobbies.find(x=>x.id===id); if(!h)return;
+  formModal({ title:"Seans · "+h.name, fields:[{name:"hours",label:"Süre (saat)",type:"number",step:"0.5",value:1,half:true},{name:"spent",label:"Harcama (₺)",type:"number",half:true}],
+    onSubmit:(v)=>{ h.sessions=(h.sessions||0)+1; h.hours=(h.hours||0)+(Number(v.hours)||0); h.spent=(h.spent||0)+(Number(v.spent)||0); h.lastActivity=dayKey(); addXP(25,"Hobi: "+h.name); saveState(); refreshStats(); evaluateAchievements(); updateTopbar(); renderHobbies(); toast("Seans Eklendi",`${h.name} · +25 XP`,"success"); } }); }
+function deleteHobby(id){ state.hobbies=state.hobbies.filter(h=>h.id!==id); saveState(); refreshStats(); renderHobbies(); }
+
+/* ---- RELATIONSHIP SYSTEM ---- */
+const COUPLE_CATS=["Adventure","Elegant","Home","Healthy","Growth"];
+function relationshipScore(){
+  const acts=state.relationshipActivities; const done=acts.filter(a=>a.completed).length;
+  const rituals=Object.values(state.relationshipRituals||{}).filter(Boolean).length;
+  return clamp(40+done*4+rituals*3,0,100);
+}
+function renderRelationship(){
+  const acts=state.relationshipActivities;
+  const score=relationshipScore();
+  const RITUALS=[["quality","Haftalık quality time"],["checkin","Haftalık ilişki check-in"],["date","Aylık özel date"],["trip","3 ayda bir kısa gezi"],["special","Özel gün planlama"],["goals","Birlikte hedef kontrolü"]];
+  const rit=state.relationshipRituals||{};
+  const actCard=(a)=>`<div class="hobby-card"><div class="b-head"><h4 style="font-size:14px">${esc(a.name)}</h4><span class="chip">${esc(a.category)}</span></div>
+    <div class="q-meta" style="margin:8px 0">${a.budget?`<span class="chip">${money(a.budget)}</span>`:""}${a.duration?`<span class="chip">${esc(a.duration)}</span>`:""}${a.completed?`<span class="chip diff-easy">Tamamlandı</span>`:a.planned?`<span class="chip diff-normal">Planlandı</span>`:""}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      ${!a.completed?`<button class="btn btn-sm ${a.planned?"":"btn-primary"}" onclick="planActivity('${a.id}')">${ic("clock")} ${a.planned?"Planlı":"Planla"}</button>
+      <button class="btn btn-sm btn-primary" onclick="completeActivity('${a.id}')">${ic("check")} Tamamla</button>`:`<span class="chip diff-legendary">★ ${a.rating||"—"}/5</span>`}
+      <button class="btn btn-sm btn-danger" onclick="deleteActivity('${a.id}')">${ic("trash")}</button></div></div>`;
+  const grouped=COUPLE_CATS.map(cat=>{ const list=acts.filter(a=>a.category===cat); if(!list.length)return"";
+    return `<div style="margin-bottom:18px"><div class="sub" style="font-weight:700;margin-bottom:8px;color:var(--text-2)">${cat}</div><div class="grid g-3">${list.map(actCard).join("")}</div></div>`; }).join("");
+  $("#view-relationship").innerHTML=`
+    <div class="view-head"><div><h1>Relationship System</h1><p>Ciddi ilişkiyi sağlıklı ve deneyim odaklı yürütmek için</p></div>
+      <div class="vh-actions"><button class="btn btn-primary" onclick="openActivityModal()">${ic("plus")} Aktivite</button></div></div>
+    <div class="grid g-3" style="margin-bottom:16px">
+      <div class="card" style="text-align:center"><div class="card-title" style="justify-content:center"><h3>İlişki Skoru</h3></div>${ringSVG(score,{label:"uyum",color:"var(--gold)"})}</div>
+      <div class="card span-2"><div class="card-title"><h3>İlişki Ritüelleri</h3></div>
+        <div class="grid g-2 checks">${RITUALS.map(([k,l])=>`<div class="chk ${rit[k]?"on":""}" onclick="toggleRitual('${k}')" style="cursor:pointer"><div class="box">${ic("check")}</div><span>${l}</span></div>`).join("")}</div></div>
+    </div>
+    <div class="view-head" style="margin-bottom:12px"><h1 style="font-size:16px;font-family:var(--font-body);font-weight:700">Couple Activity Database</h1></div>
+    ${acts.length?grouped:emptyState("Aktivite yok. İlk couple aktivitesini ekle.","relationship")}`;
+}
+function openActivityModal(){ formModal({ title:"Couple Aktivite",
+  fields:[{name:"name",label:"Aktivite",type:"text",required:true},{name:"category",label:"Kategori",type:"select",options:COUPLE_CATS,half:true},
+    {name:"budget",label:"Tahmini bütçe (₺)",type:"number",half:true},{name:"duration",label:"Süre",type:"text",half:true,placeholder:"2-3 saat"},
+    {name:"place",label:"Mekan türü",type:"text",half:true}],
+  onSubmit:(v)=>{ state.relationshipActivities.push({id:uid(),planned:false,completed:false,...v}); saveState(); renderRelationship(); toast("Eklendi",v.name,"success"); } }); }
+function planActivity(id){ const a=state.relationshipActivities.find(x=>x.id===id); if(a){a.planned=true; a.date=a.date||dayKey(); saveState(); renderRelationship(); toast("Planlandı",a.name,"success");} }
+function completeActivity(id){ const a=state.relationshipActivities.find(x=>x.id===id); if(!a)return;
+  formModal({ title:"Aktiviteyi Tamamla",fields:[{name:"rating",label:"Puanın (1-5)",type:"range",min:1,max:5,value:4},{name:"note",label:"Not",type:"textarea"}],
+    onSubmit:(v)=>{ a.completed=true; a.planned=true; a.date=dayKey(); a.rating=v.rating; a.note=v.note; addXP(50,"Couple: "+a.name); notify("Kaliteli Zaman",a.name,"success"); toast("Tamamlandı",`${a.name} · +50 XP`,"gold"); saveState(); refreshStats(); evaluateAchievements(); updateTopbar(); renderRelationship(); } }); }
+function deleteActivity(id){ state.relationshipActivities=state.relationshipActivities.filter(a=>a.id!==id); saveState(); refreshStats(); renderRelationship(); }
+function toggleRitual(k){ state.relationshipRituals=state.relationshipRituals||{}; state.relationshipRituals[k]=!state.relationshipRituals[k]; if(state.relationshipRituals[k])addXP(15,"İlişki ritüeli"); saveState(); refreshStats(); updateTopbar(); renderRelationship(); }
+
+/* ---- SOCIAL & GENTLEMAN ---- */
+const GENTLEMAN=[["hair","Saç bakımı"],["beard","Sakal bakımı"],["skin","Cilt bakımı"],["mouth","Ağız bakımı"],["nails","Tırnak bakımı"],["perfume","Parfüm"],["outfit","Kıyafet hazırlığı"],["shoes","Ayakkabı temizliği"],["wardrobe","Gardırop kontrolü"],["posture","Duruş çalışması"],["voice","Ses/konuşma pratiği"],["etiquette","Masa adabı"]];
+function renderSocial(){
+  const gk=dayKey(), g=state.gentlemanChecks[gk]||{};
+  const goals=state.socialGoals;
+  $("#view-social").innerHTML=`
+    <div class="view-head"><div><h1>Social & Gentleman</h1><p>Sosyal yaşam, network ve gentleman standardı</p></div>
+      <div class="vh-actions"><button class="btn btn-primary" onclick="openSocialGoalModal()">${ic("plus")} Sosyal Hedef</button></div></div>
+    <div class="grid g-3" style="margin-bottom:16px">
+      <div class="card span-2"><div class="card-title"><h3>Gentleman Checklist</h3><span class="sub">${fmtDate()}</span></div>
+        <div class="grid g-2 checks">${GENTLEMAN.map(([k,l])=>`<div class="chk ${g[k]?"on":""}" onclick="toggleGentleman('${k}')" style="cursor:pointer"><div class="box">${ic("check")}</div><span>${l}</span></div>`).join("")}</div></div>
+      <div class="card"><div class="card-title"><h3>Bugünkü Skor</h3></div>
+        ${ringSVG(Math.round(Object.values(g).filter(Boolean).length/GENTLEMAN.length*100),{label:"bakım"})}</div>
+    </div>
+    <div class="card"><div class="card-title"><h3>Sosyal Hedefler</h3></div>
+      ${goals.length?goals.map(s=>`<div class="chk ${s.done?"on":""}" onclick="toggleSocialGoal('${s.id}')" style="cursor:pointer"><div class="box">${ic("check")}</div><span>${esc(s.title)}</span></div>`).join(""):`<p class="sub">Arkadaş görüşmesi, aile ziyareti, networking gibi hedefler ekle.</p>`}</div>`;
+}
+function toggleGentleman(k){ const d=dayKey(); state.gentlemanChecks[d]=state.gentlemanChecks[d]||{}; state.gentlemanChecks[d][k]=!state.gentlemanChecks[d][k]; saveState(); refreshStats(); renderSocial(); }
+function openSocialGoalModal(){ formModal({ title:"Sosyal Hedef", fields:[{name:"title",label:"Hedef",type:"text",required:true,placeholder:"Örn. Yeni insanlarla tanış"}],
+  onSubmit:(v)=>{ state.socialGoals.push({id:uid(),done:false,...v}); saveState(); renderSocial(); toast("Eklendi",v.title,"success"); } }); }
+function toggleSocialGoal(id){ const s=state.socialGoals.find(x=>x.id===id); if(s){ s.done=!s.done; if(s.done)addXP(25,"Sosyal: "+s.title); else addXP(-25,"geri"); saveState(); refreshStats(); updateTopbar(); renderSocial(); } }
+
+/* ---- HOME SYSTEM ---- */
+const HOME_DAILY=[["bed","Yatağı düzelt"],["counter","Mutfak tezgahını temizle"],["dishes","Bulaşıkları hallet"],["laundry","Kirli kıyafetleri sepete"],["tidy","10 dk toparlama"],["outfit","Ertesi gün kıyafeti"]];
+const HOME_WEEKLY=[["deep","Detaylı temizlik"],["wash","Çamaşır"],["sheets","Çarşaf değişimi"],["fridge","Buzdolabı kontrolü"],["market","Market alışverişi"],["prep","Meal prep"],["bath","Banyo temizliği"],["finance","Finans kontrolü"],["plan","Yeni hafta planı"]];
+function renderHome(){
+  const dk=dayKey(), wk=dayKey(weekStart());
+  const daily=state.homeDaily[dk]||{}, weekly=state.homeWeekly[wk]||{};
+  const dailyPct=Math.round(Object.values(daily).filter(Boolean).length/HOME_DAILY.length*100);
+  const weeklyPct=Math.round(Object.values(weekly).filter(Boolean).length/HOME_WEEKLY.length*100);
+  $("#view-home").innerHTML=`
+    <div class="view-head"><div><h1>Home System</h1><p>Evi bir operasyon merkezi gibi yönet</p></div>
+      <div class="vh-actions"><button class="btn btn-primary" onclick="openHomeTaskModal()">${ic("plus")} Ev Görevi</button></div></div>
+    <div class="grid g-2" style="margin-bottom:16px">
+      <div class="card"><div class="card-title"><h3>Günlük Reset</h3><span class="sub">${dailyPct}%</span></div>
+        <div class="pbar" style="margin-bottom:12px"><span style="width:${dailyPct}%"></span></div>
+        <div class="checks">${HOME_DAILY.map(([k,l])=>`<div class="chk ${daily[k]?"on":""}" onclick="toggleHomeDaily('${k}')" style="cursor:pointer"><div class="box">${ic("check")}</div><span>${l}</span></div>`).join("")}</div></div>
+      <div class="card"><div class="card-title"><h3>Haftalık Reset</h3><span class="sub">${weeklyPct}%</span></div>
+        <div class="pbar" style="margin-bottom:12px"><span style="width:${weeklyPct}%"></span></div>
+        <div class="checks">${HOME_WEEKLY.map(([k,l])=>`<div class="chk ${weekly[k]?"on":""}" onclick="toggleHomeWeekly('${k}')" style="cursor:pointer"><div class="box">${ic("check")}</div><span>${l}</span></div>`).join("")}</div></div>
+    </div>
+    <div class="card"><div class="card-title"><h3>Ev Görevleri & Eksikler</h3></div>
+      ${state.homeTasks.length?state.homeTasks.map(t=>`<div class="chk ${t.done?"on":""}"><div class="box" onclick="toggleHomeTask('${t.id}')" style="cursor:pointer">${ic("check")}</div><span onclick="toggleHomeTask('${t.id}')" style="cursor:pointer">${esc(t.title)}${t.category?` · ${esc(t.category)}`:""}</span><button class="btn btn-sm btn-danger" onclick="deleteHomeTask('${t.id}')">${ic("trash")}</button></div>`).join(""):`<p class="sub">Eksik ev eşyası, tamirat veya bakım görevi ekle.</p>`}</div>`;
+}
+function toggleHomeDaily(k){ const d=dayKey(); state.homeDaily[d]=state.homeDaily[d]||{}; state.homeDaily[d][k]=!state.homeDaily[d][k]; saveState(); refreshStats(); renderHome(); }
+function toggleHomeWeekly(k){ const w=dayKey(weekStart()); state.homeWeekly[w]=state.homeWeekly[w]||{}; state.homeWeekly[w][k]=!state.homeWeekly[w][k]; if(state.homeWeekly[w][k])addXP(15,"Ev reseti"); saveState(); refreshStats(); updateTopbar(); renderHome(); }
+function openHomeTaskModal(){ formModal({ title:"Ev Görevi", fields:[{name:"title",label:"Görev",type:"text",required:true},{name:"category",label:"Alan",type:"select",options:["Mutfak","Banyo","Yatak odası","Salon","Çalışma","Dolap","Alışveriş","Bakım/Tamirat","Fatura"]}],
+  onSubmit:(v)=>{ state.homeTasks.push({id:uid(),done:false,...v}); saveState(); renderHome(); toast("Eklendi",v.title,"success"); } }); }
+function toggleHomeTask(id){ const t=state.homeTasks.find(x=>x.id===id); if(t){ t.done=!t.done; saveState(); renderHome(); } }
+function deleteHomeTask(id){ state.homeTasks=state.homeTasks.filter(t=>t.id!==id); saveState(); renderHome(); }
+
+/* ============================================================================
+   Bölüm L: Boss Missions · Roadmap · Achievements
+   ============================================================================ */
+function bossProgress(b){ if(b.subtasks&&b.subtasks.length){ return Math.round(b.subtasks.filter(s=>s.done).length/b.subtasks.length*100); } return b.progress||0; }
+function renderBoss(){
+  const bosses=state.bossMissions;
+  const card=(b)=>{ const pct=bossProgress(b); const days=b.deadline?Math.max(0,daysBetween(new Date(),fromKey(b.deadline))):null;
+    return `<div class="boss-card ${b.status==="Tamamlandı"?"done":""}"><div class="b-head"><h4>${esc(b.title)}</h4>
+      <span class="chip ${b.status==="Tamamlandı"?"diff-easy":"diff-boss"}">${esc(b.status||"Devam")}</span></div>
+      ${b.desc?`<div class="sub" style="margin-bottom:8px">${esc(b.desc)}</div>`:""}
+      <div class="q-meta" style="margin-bottom:8px">${days!=null?`<span class="chip">${ic("clock")} ${days} gün kaldı</span>`:""}${b.reward?`<span class="chip diff-legendary">${esc(b.reward)}</span>`:""}</div>
+      <div class="pbar"><span style="width:${pct}%"></span></div><div class="sub" style="margin:5px 0 6px">${pct}% tamamlandı</div>
+      ${b.subtasks&&b.subtasks.length?`<div class="subtasks">${b.subtasks.map((s,i)=>`<div class="subtask ${s.done?"on":""}" onclick="toggleSubtask('${b.id}',${i})" style="cursor:pointer"><div class="sbox">${ic("check")}</div><span>${esc(s.title)}</span></div>`).join("")}</div>`:""}
+      <div style="display:flex;gap:6px;margin-top:12px;flex-wrap:wrap">
+        ${b.status!=="Tamamlandı"?`<button class="btn btn-sm btn-primary" onclick="completeBoss('${b.id}')">${ic("check")} Tamamla</button>`:""}
+        <button class="btn btn-sm btn-danger" onclick="deleteBoss('${b.id}')">${ic("trash")}</button></div></div>`; };
+  $("#view-boss").innerHTML=`
+    <div class="view-head"><div><h1>Boss Missions</h1><p>Uzun vadeli büyük hedefler</p></div>
+      <div class="vh-actions"><button class="btn btn-primary" onclick="openBossModal()">${ic("plus")} Boss Mission</button></div></div>
+    <div class="grid g-3">${bosses.length?bosses.map(card).join(""):emptyState("Boss mission yok. İlk büyük hedefini tanımla.","boss")}</div>`;
+}
+function openBossModal(){ formModal({ title:"Yeni Boss Mission", size:"lg",
+  fields:[{name:"title",label:"Ana hedef",type:"text",required:true},{name:"desc",label:"Açıklama",type:"textarea"},
+    {name:"deadline",label:"Hedef tarih",type:"date",half:true},{name:"reward",label:"Ödül",type:"text",half:true,placeholder:"Örn. yeni ekipman"},
+    {name:"subtasks",label:"Alt görevler (satır satır)",type:"textarea",placeholder:"Her satır bir alt görev"}],
+  onSubmit:(v)=>{ const subs=(v.subtasks||"").split("\n").map(s=>s.trim()).filter(Boolean).map(t=>({title:t,done:false}));
+    state.bossMissions.push({id:uid(),title:v.title,desc:v.desc,deadline:v.deadline,reward:v.reward,status:"Devam",progress:0,subtasks:subs,statBoost:["discipline"]});
+    saveState(); renderBoss(); toast("Boss Eklendi",v.title,"success"); } }); }
+function toggleSubtask(id,i){ const b=state.bossMissions.find(x=>x.id===id); if(b&&b.subtasks[i]){ b.subtasks[i].done=!b.subtasks[i].done; if(bossProgress(b)>=100&&b.status!=="Tamamlandı"){completeBoss(id);return;} saveState(); if(activeView==="boss")renderBoss(); else renderDashboard(); } }
+function completeBoss(id){ const b=state.bossMissions.find(x=>x.id===id); if(!b)return; b.status="Tamamlandı"; b.progress=100; (b.subtasks||[]).forEach(s=>s.done=true); addXP(250,"Boss: "+b.title); notify("Boss Tamamlandı",b.title,"level"); saveState(); refreshStats(); evaluateAchievements(); updateTopbar(); showBossComplete(b); if(activeView==="boss")renderBoss(); }
+function deleteBoss(id){ state.bossMissions=state.bossMissions.filter(b=>b.id!==id); saveState(); renderBoss(); }
+
+/* ---- ROADMAP ---- */
+const ROADMAP_SCALES=[["d30","30 Gün"],["d90","90 Gün"],["y1","1 Yıl"]];
+function renderRoadmap(){
+  const rm=state.roadmap;
+  const section=(key,label)=>{ const items=rm[key]||[];
+    return `<div class="card"><div class="card-title"><h3>${label}</h3><button class="btn btn-sm" onclick="addRoadmapItem('${key}')">${ic("plus")}</button></div>
+      <div class="timeline">${items.length?items.map((it,i)=>`<div class="tl-item ${it.done?"done":""}"><div class="tl-row"><div class="tl-txt" onclick="toggleRoadmap('${key}',${i})" style="cursor:pointer;flex:1">${esc(it.text)}</div>
+        <button class="btn btn-sm ${it.done?"":"btn-primary"}" onclick="toggleRoadmap('${key}',${i})">${it.done?"✓":ic("check")}</button>
+        <button class="btn btn-sm btn-danger" onclick="deleteRoadmap('${key}',${i})">${ic("trash")}</button></div></div>`).join(""):`<p class="sub" style="padding-left:0">Milestone ekle.</p>`}</div></div>`; };
+  $("#view-roadmap").innerHTML=`
+    <div class="view-head"><div><h1>Roadmap</h1><p>30 gün · 90 gün · 1 yıl · düzenlenebilir yol haritası</p></div>
+      <div class="vh-actions"><button class="btn" onclick="loadDefaultRoadmap()">${ic("refresh")} Örnek Yükle</button></div></div>
+    <div class="grid g-3">${ROADMAP_SCALES.map(([k,l])=>section(k,l)).join("")}</div>`;
+}
+function addRoadmapItem(key){ formModal({ title:"Milestone Ekle", fields:[{name:"text",label:"Milestone",type:"text",required:true}],
+  onSubmit:(v)=>{ state.roadmap[key]=state.roadmap[key]||[]; state.roadmap[key].push({text:v.text,done:false}); saveState(); renderRoadmap(); } }); }
+function toggleRoadmap(key,i){ const it=state.roadmap[key][i]; it.done=!it.done; if(it.done)addXP(50,"Milestone"); saveState(); refreshStats(); updateTopbar(); renderRoadmap(); }
+function deleteRoadmap(key,i){ state.roadmap[key].splice(i,1); saveState(); renderRoadmap(); }
+function loadDefaultRoadmap(){
+  state.roadmap={ d30:["Ev düzeninin kurulması","Günlük rutinlerin oturtulması","Spor sürekliliği","5 temel tarif öğrenmek","Kitap okuma sistemini başlatmak","Couple activity takvimi"].map(t=>({text:t,done:false})),
+    d90:["Belirgin fiziksel gelişim","10-12 tarif öğrenmek","En az 3 yeni hobi deneyimi","4-6 kitap bitirmek","Finansal sistemin oturması","İkinci gelir motoru temeli"].map(t=>({text:t,done:false})),
+    y1:["Güçlü estetik fizik","Temiz ve düzenli ev sistemi","20-25 kitap","20 protein tarifi","4 hobide sürdürülebilir yetkinlik","Sağlıklı ciddi ilişki","Kariyerde teknik gelişim","Net varlık ve yatırım ilerlemesi"].map(t=>({text:t,done:false})) };
+  saveState(); renderRoadmap(); toast("Yüklendi","Örnek yol haritası uygulandı.","success");
+}
+
+/* ---- ACHIEVEMENTS ---- */
+function taskCompletions(){ return state.tasks.reduce((a,t)=>a+Math.max((t.history||[]).length, (t.completed&&!(t.history||[]).length)?1:0),0); }
+function totalCooked(){ return state.recipes.reduce((a,r)=>a+(r.timesCooked||0),0); }
+function bodyGoalPct(){ const m=latestMeasure(); if(!m||!m.weight)return 0; const start=70,cur=Number(m.weight),tgt=state.profile.goals.weight; if(tgt===start)return 0; return clamp(Math.round((cur-start)/(tgt-start)*100),0,100); }
+function homeResetsDone(){ return Object.values(state.homeWeekly).filter(w=>HOME_WEEKLY.every(([k])=>w[k])).length; }
+function rankIndex(code){ return CONFIG.RANKS.findIndex(r=>r[1]===code); }
+const ACHIEVEMENTS=[
+  {id:"first_blood",name:"First Blood",desc:"İlk görev tamamlandı",icon:"quest",rarity:"common",xp:20,check:()=>taskCompletions()>=1},
+  {id:"awakening",name:"Awakening",desc:"Level 5'e ulaş",icon:"spark",rarity:"common",xp:30,check:()=>state.progression.level>=5},
+  {id:"lv10",name:"Ascending",desc:"Level 10'a ulaş",icon:"spark",rarity:"rare",xp:50,check:()=>state.progression.level>=10},
+  {id:"lv25",name:"Rising Force",desc:"Level 25'e ulaş",icon:"spark",rarity:"epic",xp:100,check:()=>state.progression.level>=25},
+  {id:"lv50",name:"Elite Protocol",desc:"Level 50'ye ulaş",icon:"trophy",rarity:"legendary",xp:200,check:()=>state.progression.level>=50},
+  {id:"rank_d",name:"Rank Up: D",desc:"D Rank'e ulaş",icon:"shield",rarity:"rare",xp:50,check:()=>rankIndex(state.progression.rank)>=1},
+  {id:"rank_b",name:"Rank Up: B",desc:"B Rank'e ulaş",icon:"shield",rarity:"epic",xp:120,check:()=>rankIndex(state.progression.rank)>=3},
+  {id:"rank_s",name:"Rank Up: S",desc:"S Rank'e ulaş",icon:"trophy",rarity:"legendary",xp:250,check:()=>rankIndex(state.progression.rank)>=5},
+  {id:"monarch",name:"Monarch's Path",desc:"Level 100'e ulaş",icon:"trophy",rarity:"mythic",xp:1000,check:()=>state.progression.level>=100},
+  {id:"streak3",name:"Momentum",desc:"3 günlük streak",icon:"fire",rarity:"common",xp:20,check:()=>state.progression.bestStreak>=3},
+  {id:"iron_disc",name:"Iron Discipline",desc:"7 günlük streak",icon:"fire",rarity:"rare",xp:60,check:()=>state.progression.bestStreak>=7},
+  {id:"streak14",name:"Relentless",desc:"14 günlük streak",icon:"fire",rarity:"epic",xp:100,check:()=>state.progression.bestStreak>=14},
+  {id:"unbreakable",name:"Unbreakable",desc:"30 günlük streak",icon:"fire",rarity:"legendary",xp:200,check:()=>state.progression.bestStreak>=30},
+  {id:"streak90",name:"Iron Will",desc:"90 günlük streak",icon:"fire",rarity:"mythic",xp:500,check:()=>state.progression.bestStreak>=90},
+  {id:"centurion",name:"Centurion",desc:"100 görev tamamlandı",icon:"achievement",rarity:"epic",xp:100,check:()=>taskCompletions()>=100},
+  {id:"first_recipe",name:"First Recipe",desc:"İlk tarif yapıldı",icon:"nutrition",rarity:"common",xp:20,check:()=>totalCooked()>=1},
+  {id:"kitchen_warrior",name:"Kitchen Warrior",desc:"10 tarif yapıldı",icon:"nutrition",rarity:"rare",xp:60,check:()=>totalCooked()>=10},
+  {id:"master_chef",name:"Master Chef Protocol",desc:"5 tarif Mastered",icon:"nutrition",rarity:"legendary",xp:150,check:()=>state.recipes.filter(r=>(r.timesCooked||0)>=7).length>=5},
+  {id:"book_init",name:"Book Initiate",desc:"İlk kitap tamamlandı",icon:"book",rarity:"common",xp:30,check:()=>state.books.filter(b=>b.status==="Bitti").length>=1},
+  {id:"scholar",name:"Scholar",desc:"10 kitap tamamlandı",icon:"book",rarity:"legendary",xp:200,check:()=>state.books.filter(b=>b.status==="Bitti").length>=10},
+  {id:"books5",name:"Reader",desc:"5 kitap tamamlandı",icon:"book",rarity:"epic",xp:100,check:()=>state.books.filter(b=>b.status==="Bitti").length>=5},
+  {id:"iron_body",name:"Iron Body",desc:"50 antrenman",icon:"dumbbell",rarity:"legendary",xp:200,check:()=>state.workouts.length>=50},
+  {id:"body10",name:"Consistent Lifter",desc:"10 antrenman",icon:"dumbbell",rarity:"rare",xp:60,check:()=>state.workouts.length>=10},
+  {id:"body25",name:"Forged",desc:"25 antrenman",icon:"dumbbell",rarity:"epic",xp:100,check:()=>state.workouts.length>=25},
+  {id:"physique50",name:"Physique Ascension",desc:"Hedef fiziğin %50'si",icon:"body",rarity:"epic",xp:120,check:()=>bodyGoalPct()>=50},
+  {id:"wealth_watch",name:"Wealth Watcher",desc:"İlk finans kontrolü",icon:"wealth",rarity:"common",xp:30,check:()=>state.finance.snapshots.length>=1},
+  {id:"wealth5",name:"Capital Discipline",desc:"5 finans kaydı",icon:"wealth",rarity:"rare",xp:80,check:()=>state.finance.snapshots.length>=5},
+  {id:"emergency",name:"Emergency Shield",desc:"Acil durum fonu başladı",icon:"shield",rarity:"rare",xp:60,check:()=>{const s=state.finance.snapshots.slice(-1)[0];return s&&(s.emergency||0)>0;}},
+  {id:"gentleman",name:"Gentleman Protocol",desc:"Bir gün tüm bakım rutini",icon:"spark",rarity:"rare",xp:50,check:()=>Object.values(state.gentlemanChecks).some(d=>GENTLEMAN.every(([k])=>d[k]))},
+  {id:"home_cmd",name:"Home Commander",desc:"4 haftalık ev reseti",icon:"home",rarity:"epic",xp:100,check:()=>homeResetsDone()>=4},
+  {id:"quality_time",name:"Quality Time",desc:"İlk couple aktivitesi",icon:"relationship",rarity:"common",xp:30,check:()=>state.relationshipActivities.filter(a=>a.completed).length>=1},
+  {id:"adventure_duo",name:"Adventure Duo",desc:"5 farklı couple aktivitesi",icon:"relationship",rarity:"epic",xp:120,check:()=>state.relationshipActivities.filter(a=>a.completed).length>=5},
+  {id:"couple10",name:"Bonded",desc:"10 couple aktivitesi",icon:"relationship",rarity:"legendary",xp:180,check:()=>state.relationshipActivities.filter(a=>a.completed).length>=10},
+  {id:"skill_hunter",name:"Skill Hunter",desc:"İlk yeni hobi",icon:"hobby",rarity:"common",xp:20,check:()=>state.hobbies.length>=1},
+  {id:"renaissance",name:"Renaissance Man",desc:"5 farklı beceri alanı",icon:"hobby",rarity:"legendary",xp:150,check:()=>new Set(state.hobbies.map(h=>h.category)).size>=5},
+  {id:"hobby20",name:"Devoted",desc:"20 hobi seansı",icon:"hobby",rarity:"epic",xp:100,check:()=>state.hobbies.reduce((a,b)=>a+(b.sessions||0),0)>=20},
+  {id:"boss_slayer",name:"Boss Slayer",desc:"İlk Boss Mission",icon:"boss",rarity:"epic",xp:100,check:()=>state.bossMissions.filter(b=>b.status==="Tamamlandı").length>=1},
+  {id:"skill_master",name:"Domain Master",desc:"Bir beceride Master",icon:"career",rarity:"legendary",xp:150,check:()=>state.careerSkills.some(s=>(s.current||0)>=5)},
+  {id:"xp1k",name:"Thousand",desc:"1.000 toplam XP",icon:"spark",rarity:"rare",xp:0,check:()=>state.progression.totalXP>=1000},
+  {id:"xp5k",name:"Five Thousand",desc:"5.000 toplam XP",icon:"spark",rarity:"epic",xp:0,check:()=>state.progression.totalXP>=5000},
+  {id:"xp10k",name:"Ten Thousand",desc:"10.000 toplam XP",icon:"trophy",rarity:"legendary",xp:0,check:()=>state.progression.totalXP>=10000},
+  {id:"balanced",name:"Balanced Ascension",desc:"Tüm statlar 40+",icon:"gem",rarity:"mythic",xp:250,check:()=>CONFIG.STAT_DEFS.every(([k])=>(state.stats[k]||0)>=40)},
+  {id:"nutri7",name:"Fueled",desc:"7 gün beslenme kaydı",icon:"nutrition",rarity:"rare",xp:60,check:()=>Object.values(state.nutritionLog).filter(l=>l.items&&l.items.length).length>=7}
+];
+function evaluateAchievements(){
+  ACHIEVEMENTS.forEach(a=>{
+    if(state.achievements.some(x=>x.id===a.id)) return;
+    let ok=false; try{ ok=a.check(); }catch(e){ ok=false; }
+    if(ok){ state.achievements.push({id:a.id,date:dayKey()}); if(a.xp)addXP(a.xp,"Achievement: "+a.name); notify("Achievement Unlocked",a.name,"level"); toast("Achievement",a.name+(a.xp?` · +${a.xp} XP`:""),"gold"); }
+  });
+}
+function renderAchievements(){
+  const unlocked=state.achievements.map(a=>a.id);
+  const total=ACHIEVEMENTS.length, got=unlocked.length;
+  const card=(a)=>{ const on=unlocked.includes(a.id); const date=on?state.achievements.find(x=>x.id===a.id).date:null;
+    return `<div class="ach-card rar-${a.rarity} ${on?"":"locked"}"><div class="a-ico">${ic(a.icon)}</div>
+      <b>${esc(a.name)}</b><div class="a-desc">${esc(a.desc)}</div>
+      <div class="a-rar">${a.rarity}${a.xp?` · +${a.xp}XP`:""}</div>
+      ${on?`<div class="sub" style="font-size:10px;margin-top:6px">${fmtDate(date)}</div>`:`<div class="sub" style="font-size:10px;margin-top:6px">Kilitli</div>`}</div>`; };
+  $("#view-achievements").innerHTML=`
+    <div class="view-head"><div><h1>Achievements</h1><p>${got}/${total} açıldı</p></div></div>
+    <div class="card" style="margin-bottom:16px"><div class="pbar gold"><span style="width:${Math.round(got/total*100)}%"></span></div>
+      <div class="sub" style="margin-top:8px">Koleksiyon %${Math.round(got/total*100)} tamamlandı</div></div>
+    <div class="grid g-4">${ACHIEVEMENTS.map(card).join("")}</div>`;
+}
+
+/* ============================================================================
+   Bölüm M: Analytics · Reviews · Kutlama modalları · Settings
+   ============================================================================ */
+function renderAnalytics(){
+  refreshStats();
+  const r7=completionRate(7), r30=completionRate(30);
+  // Kategori bazlı XP (son 30 gün)
+  const catXP={}; const cutoff=addDays(new Date(),-30);
+  state.progression.xpLog.forEach(l=>{ if(new Date(l.t)>=cutoff && l.amount>0){ catXP[l.reason?.split(":")[0]||"Genel"]=(catXP[l.reason?.split(":")[0]||"Genel"]||0)+l.amount; } });
+  // XP son 14 gün
+  const xp14=[]; for(let i=13;i>=0;i--){ const d=addDays(new Date(),-i),k=dayKey(d); xp14.push({x:`${d.getDate()}`,y:state.progression.xpLog.filter(l=>l.k===k).reduce((a,b)=>a+Math.max(0,b.amount),0),label:fmtDate(d)}); }
+  // Stat bar verisi
+  const statBars=CONFIG.STAT_DEFS.map(([k,n])=>({x:n.slice(0,4),y:state.stats[k]||0}));
+  const sorted=CONFIG.STAT_DEFS.map(([k,n])=>({n,v:state.stats[k]||0})).sort((a,b)=>b.v-a.v);
+  const ci=state.dailyCheckIns.slice(-7); const avgSleep=ci.length?(ci.reduce((a,b)=>a+(b.sleep||0),0)/ci.length).toFixed(1):"—";
+  const workouts30=state.workouts.filter(w=>new Date(w.date)>=cutoff).length;
+  const readMin=state.tasks.filter(t=>t.category==="mind").length;
+
+  $("#view-analytics").innerHTML=`
+    <div class="view-head"><div><h1>Analytics</h1><p>Performans ve istikrar analizi</p></div></div>
+    <div class="grid g-4" style="margin-bottom:16px">
+      <div class="card"><div class="sub">7 Gün Tamamlama</div><div class="tech" style="font-size:28px">${r7}%</div></div>
+      <div class="card"><div class="sub">30 Gün Tamamlama</div><div class="tech" style="font-size:28px">${r30}%</div></div>
+      <div class="card"><div class="sub">En Güçlü Alan</div><div class="tech" style="font-size:18px;color:var(--success)">${sorted[0]?.n||"—"}</div></div>
+      <div class="card"><div class="sub">En Zayıf Alan</div><div class="tech" style="font-size:18px;color:var(--danger)">${sorted[sorted.length-1]?.n||"—"}</div></div>
+    </div>
+    <div class="grid g-3" style="margin-bottom:16px">
+      <div class="card span-2"><div class="card-title"><h3>Son 14 Gün XP</h3></div><div id="anXP"></div></div>
+      <div class="card"><div class="sub" style="margin-bottom:10px">Ortalamalar</div>
+        <div class="kv"><span class="k">Ortalama uyku</span><span class="v">${avgSleep} sa</span></div>
+        <div class="kv"><span class="k">Antrenman (30g)</span><span class="v">${workouts30}</span></div>
+        <div class="kv"><span class="k">Couple aktivite</span><span class="v">${state.relationshipActivities.filter(a=>a.completed).length}</span></div>
+        <div class="kv"><span class="k">Finans kontrol</span><span class="v">${state.finance.snapshots.length}</span></div>
+        <div class="kv"><span class="k">Bitirilen kitap</span><span class="v">${state.books.filter(b=>b.status==="Bitti").length}</span></div>
+        <div class="kv"><span class="k">Mastered tarif</span><span class="v">${state.recipes.filter(r=>(r.timesCooked||0)>=7).length}</span></div>
+      </div>
+    </div>
+    <div class="grid g-2">
+      <div class="card"><div class="card-title"><h3>Stat Dağılımı</h3></div><div id="anStats"></div></div>
+      <div class="card"><div class="card-title"><h3>Kategori Bazlı XP (30g)</h3></div>
+        ${Object.keys(catXP).length?`<div id="anCat"></div>`:emptyChart("XP verisi birikiyor")}</div>
+    </div>`;
+  lineChart($("#anXP"),[{name:"XP",color:"var(--gold)",data:xp14}],{height:170,yLabel:"XP"});
+  barChart($("#anStats"),statBars,{height:170,color:"var(--primary)"});
+  if(Object.keys(catXP).length) barChart($("#anCat"),Object.entries(catXP).map(([k,v])=>({x:k.slice(0,6),y:v})),{height:170,color:"var(--secondary)",yLabel:"XP"});
+}
+
+/* ---- CHECK-IN / REVIEW ---- */
+function openMorningCheckIn(){
+  const ex=getTodayCheckIn()||{};
+  formModal({ title:"Sabah Check-in", size:"lg",
+    fields:[{name:"sleep",label:"Uyku süresi (saat)",type:"number",step:"0.5",value:ex.sleep,half:true},
+      {name:"quality",label:"Uyku kalitesi (1-10)",type:"range",min:1,max:10,value:ex.quality||7,half:true},
+      {name:"energy",label:"Enerji (1-10)",type:"range",min:1,max:10,value:ex.energy||7,half:true},
+      {name:"mood",label:"Ruh hâli (1-10)",type:"range",min:1,max:10,value:ex.mood||7,half:true},
+      {name:"goal",label:"Günün ana hedefi",type:"text",value:ex.goal},
+      {name:"realistic",label:"Bugün kaç görev gerçekçi?",type:"number",value:ex.realistic,half:true},
+      {name:"note",label:"Kısa not",type:"textarea",value:ex.note}],
+    onSubmit:(v)=>{ v.k=dayKey(); state.dailyCheckIns=state.dailyCheckIns.filter(c=>c.k!==dayKey()); state.dailyCheckIns.push(v);
+      if(!ex.k)addXP(10,"Check-in"); saveState(); refreshStats(); updateTopbar(); if(activeView==="command")renderDashboard(); toast("Check-in Kaydedildi","Güne hazırsın.","success"); } });
+}
+function openEveningReview(){
+  formModal({ title:"Gün Değerlendirme", size:"lg",
+    fields:[{name:"completed",label:"Bugün neyi tamamladım?",type:"textarea"},
+      {name:"best",label:"Günün en iyi kararı",type:"text"},{name:"mistake",label:"Günün en büyük hatası",type:"text"},
+      {name:"learned",label:"Bugün ne öğrendim?",type:"text"},{name:"tomorrow",label:"Yarın neyi farklı yapacağım?",type:"text"},
+      {name:"score",label:"Gün puanı (1-10)",type:"range",min:1,max:10,value:7},{name:"gratitude",label:"Şükür / olumlu not",type:"text"}],
+    onSubmit:(v)=>{ v.k=dayKey(); state.dailyReviews=state.dailyReviews.filter(c=>c.k!==dayKey()); state.dailyReviews.push(v); addXP(15,"Gün değerlendirme"); saveState(); refreshStats(); updateTopbar(); toast("Değerlendirme Kaydedildi","+15 XP","success"); } });
+}
+function openWeeklyReview(){
+  formModal({ title:"Haftalık Review", size:"lg",
+    fields:[{name:"win",label:"Haftanın en büyük başarısı",type:"text"},{name:"weak",label:"En zayıf alan",type:"text"},
+      {name:"procrastinated",label:"Sürekli ertelenen görevler",type:"text"},{name:"bestHabit",label:"En çok katkı sağlayan alışkanlık",type:"text"},
+      {name:"energy",label:"Fiziksel enerji nasıldı?",type:"text"},{name:"nextGoals",label:"Gelecek haftanın 3 ana hedefi",type:"textarea"},
+      {name:"stop",label:"Neyi bırakmalıyım?",type:"text"},{name:"start",label:"Neye başlamalıyım?",type:"text"}],
+    onSubmit:(v)=>{ v.week=dayKey(weekStart()); state.weeklyReviews.push(v); addXP(50,"Haftalık review"); saveState(); refreshStats(); updateTopbar();
+      toast("Haftalık Review",`Kazanılan +50 XP · En iyi stat: ${CONFIG.STAT_DEFS.map(([k,n])=>({n,v:state.stats[k]})).sort((a,b)=>b.v-a.v)[0].n}`,"gold"); } });
+}
+
+/* ---- KUTLAMA MODALLARI ---- */
+function celebrateRays(){ let s=""; for(let i=0;i<8;i++) s+=`<i style="transform:rotate(${i*45}deg);animation-delay:${i*0.2}s"></i>`; return s; }
+const LEVEL_MSG=["Sistem seni bir üst kademeye taşıdı.","İstikrarın sonuç veriyor.","Daha güçlü bir versiyona doğru ilerliyorsun.","Disiplin, seni buraya getirdi."];
+function showLevelUp(level){
+  openModal(`<div class="celebrate"><div class="cel-glow"></div><div class="cel-lines">${celebrateRays()}</div>
+    <div class="cel-body"><div class="eyebrow">Level Up</div><div class="big">${level}</div>
+      <div class="cel-msg">${LEVEL_MSG[level%LEVEL_MSG.length]}</div>
+      <div class="chip" style="margin:6px auto">${calcRank(level).label}</div><br>
+      <button class="btn btn-gold" style="margin-top:14px" data-close>Devam Et</button></div></div>`);
+}
+function showRankUp(rankCode){
+  const label=rankLabel(rankCode);
+  openModal(`<div class="celebrate"><div class="cel-glow"></div><div class="cel-lines">${celebrateRays()}</div>
+    <div class="cel-body"><div class="eyebrow">Rank Ascension</div><div class="big rank">${rankCode}</div>
+      <div style="font-family:var(--font-display);font-size:18px;color:var(--gold);letter-spacing:.1em;margin-bottom:8px">${label.toUpperCase()}</div>
+      <div class="cel-msg">Yeni rank kilidi açıldı. Sistem, artan potansiyelini tanıyor · ${fmtDate()}</div>
+      <button class="btn btn-gold" style="margin-top:14px" data-close>Yeni Rank'i Kabul Et</button></div></div>`);
+}
+function showBossComplete(b){
+  openModal(`<div class="celebrate"><div class="cel-glow"></div><div class="cel-lines">${celebrateRays()}</div>
+    <div class="cel-body"><div class="eyebrow">Boss Cleared</div><div class="big" style="font-size:30px">${esc(b.title)}</div>
+      <div class="cel-msg">Büyük hedef tamamlandı. +250 XP${b.reward?` · Ödül: ${esc(b.reward)}`:""}</div>
+      <button class="btn btn-gold" style="margin-top:14px" data-close>Zafer</button></div></div>`);
+}
+
+/* ---- SETTINGS ---- */
+function renderSettings(){
+  const s=state.settings, p=state.profile;
+  $("#view-settings").innerHTML=`
+    <div class="view-head"><div><h1>Settings</h1><p>Profil, sistem ve veri yönetimi</p></div></div>
+    <div class="grid g-2" style="margin-bottom:16px">
+      <div class="card"><div class="card-title"><h3>Profil</h3></div>
+        <div class="kv"><span class="k">İsim</span><span class="v">${esc(p.name)}</span></div>
+        <div class="kv"><span class="k">Doğum</span><span class="v">${fmtDate(p.birth)}</span></div>
+        <div class="kv"><span class="k">Boy</span><span class="v">${p.height} cm</span></div>
+        <div class="kv"><span class="k">Günlük XP hedefi</span><span class="v">${s.dailyXPGoal}</span></div>
+        <button class="btn btn-sm btn-block" style="margin-top:12px" onclick="openProfileModal()">${ic("edit")} Profili Düzenle</button></div>
+      <div class="card"><div class="card-title"><h3>Sistem</h3></div>
+        <label class="field-check" style="margin-bottom:10px"><input type="checkbox" id="setSound" ${s.sound?"checked":""}> Ses efektleri</label>
+        <div class="field"><label>Animasyon yoğunluğu</label><select id="setMotion">
+          <option value="full" ${s.motion==="full"?"selected":""}>Tam</option>
+          <option value="reduced" ${s.motion==="reduced"?"selected":""}>Azaltılmış</option>
+          <option value="off" ${s.motion==="off"?"selected":""}>Kapalı</option></select></div>
+        <label class="field-check" style="margin-bottom:10px"><input type="checkbox" id="setRecovery" ${s.recovery?"checked":""}> Recovery Token</label>
+        <label class="field-check" style="margin-bottom:10px"><input type="checkbox" id="setAutoReset" ${s.autoReset?"checked":""}> Otomatik günlük reset</label>
+        <label class="field-check"><input type="checkbox" id="setNotif" ${s.notifications?"checked":""}> Bildirimler</label></div>
+    </div>
+    <div class="card" style="margin-bottom:16px"><div class="card-title"><h3>Uygulama</h3></div>
+      <p class="sub" style="margin-bottom:12px">Ana ekrana ekleyerek tam ekran, offline ve hızlı erişim.</p>
+      <button class="btn btn-primary btn-block" onclick="installApp()">${ic("download")} Uygulamayı Kur / Ana Ekrana Ekle</button></div>
+    <div class="card" style="margin-bottom:16px"><div class="card-title"><h3>Veri Yönetimi</h3></div>
+      <div class="grid g-3">
+        <button class="btn" onclick="exportData()">${ic("download")} JSON Dışa Aktar</button>
+        <button class="btn" onclick="$('#importFile').click()">${ic("upload")} JSON İçe Aktar</button>
+        <button class="btn" onclick="exportData(true)">${ic("shield")} Yedek Oluştur</button>
+      </div>
+      <input type="file" id="importFile" accept="application/json" style="display:none">
+      <div class="grid g-3" style="margin-top:12px">
+        <button class="btn" onclick="loadDemoConfirm()">${ic("refresh")} Demo Verilerini Yükle</button>
+        <button class="btn btn-danger" onclick="cleanStartConfirm()">${ic("refresh")} Temiz Başlangıç</button>
+        <button class="btn btn-danger" onclick="resetConfirm()">${ic("trash")} Verileri Sıfırla</button>
+      </div></div>
+    <div class="card"><div class="card-title"><h3>Haftalık Review</h3></div>
+      <button class="btn btn-primary" onclick="openWeeklyReview()">${ic("edit")} Haftalık Değerlendirme Başlat</button></div>`;
+  $("#setSound").onchange=e=>{s.sound=e.target.checked;saveState();};
+  $("#setMotion").onchange=e=>{s.motion=e.target.value;document.documentElement.dataset.motion=s.motion;saveState();toast("Güncellendi","Animasyon ayarı uygulandı.","success");};
+  $("#setRecovery").onchange=e=>{s.recovery=e.target.checked;saveState();};
+  $("#setAutoReset").onchange=e=>{s.autoReset=e.target.checked;saveState();};
+  $("#setNotif").onchange=e=>{s.notifications=e.target.checked;saveState();};
+  $("#importFile").onchange=importData;
+}
+function openProfileModal(){ const p=state.profile,s=state.settings;
+  formModal({ title:"Profil Düzenle",
+    fields:[{name:"name",label:"İsim",type:"text",value:p.name,required:true},{name:"birth",label:"Doğum tarihi",type:"date",value:p.birth,half:true},
+      {name:"height",label:"Boy (cm)",type:"number",value:p.height,half:true},{name:"dailyXPGoal",label:"Günlük XP hedefi",type:"number",value:s.dailyXPGoal,half:true},
+      {name:"readingGoal",label:"Yıllık kitap hedefi",type:"number",value:p.readingGoal||24,half:true}],
+    onSubmit:(v)=>{ p.name=v.name;p.birth=v.birth;p.height=v.height;p.readingGoal=v.readingGoal;s.dailyXPGoal=v.dailyXPGoal; saveState(); updateTopbar(); renderSettings(); toast("Güncellendi","Profil kaydedildi.","success"); } });
+}
+function exportData(backup){
+  const data=JSON.stringify(state,null,2); const blob=new Blob([data],{type:"application/json"});
+  const url=URL.createObjectURL(blob); const a=document.createElement("a");
+  a.href=url; a.download=`fatih-system-${backup?"backup-":""}${dayKey()}.json`; a.click(); URL.revokeObjectURL(url);
+  toast("Dışa Aktarıldı",backup?"Yedek dosyası indirildi.":"Veriler indirildi.","success");
+}
+function importData(e){ const file=e.target.files[0]; if(!file)return; const reader=new FileReader();
+  reader.onload=(ev)=>{ try{ const parsed=JSON.parse(ev.target.result); if(!parsed||typeof parsed!=="object")throw 0;
+    state=deepMerge(defaultState(),parsed); saveState(); document.documentElement.dataset.motion=state.settings.motion;
+    dayRollover(); refreshStats(); evaluateAchievements(); updateTopbar(); router("command"); toast("İçe Aktarıldı","Veriler yüklendi.","success");
+  }catch(err){ toast("Hata","Geçersiz JSON dosyası.","danger"); } };
+  reader.readAsText(file); e.target.value="";
+}
+function resetConfirm(){ confirmModal("Verileri Sıfırla","TÜM veriler kalıcı olarak silinecek ve demo verileri yüklenecek. Emin misin?",()=>{ localStorage.removeItem(CONFIG.STORAGE_KEY); state=defaultState(); seedDemo(); saveState(); dayRollover(); refreshStats(); evaluateAchievements(); updateTopbar(); router("command"); toast("Sıfırlandı","Sistem yeniden başlatıldı.","success"); },{danger:true,yesLabel:"Sıfırla"}); }
+function cleanStartConfirm(){ confirmModal("Temiz Başlangıç","Tüm demo/veri silinip boş bir sistemle başlanacak. Emin misin?",()=>{ state=defaultState(); state.settings.demoLoaded=true; saveState(); dayRollover(); refreshStats(); updateTopbar(); router("command"); toast("Temiz Başlangıç","Sıfırdan başlıyorsun.","success"); },{danger:true,yesLabel:"Başlat"}); }
+function loadDemoConfirm(){ confirmModal("Demo Yükle","Mevcut veriler demo verileriyle değiştirilecek. Devam?",()=>{ state=defaultState(); seedDemo(); saveState(); dayRollover(); refreshStats(); evaluateAchievements(); updateTopbar(); router("command"); toast("Demo Yüklendi","Örnek veriler hazır.","success"); },{yesLabel:"Yükle"}); }
+
+/* ============================================================================
+   Bölüm N: Demo veri · init() · Global olaylar · Kapanış
+   ============================================================================ */
+let SILENT=false; // seed/init sırasında bildirimleri bastırmak için
+
+function seedDemo(){
+  const pr=state.progression;
+  // Görevler (spec örnekleri) — daily/habit
+  const dailyDefs=[
+    ["Sabah yatağını topla","home","easy"],["500 ml su iç","body","easy"],["Kahvaltıda 35 g protein","nutrition","normal"],
+    ["İş gününü planla","career","easy"],["Antrenmanı tamamla","body","hard"],["Günlük protein hedefini tamamla","nutrition","normal"],
+    ["20 dakika kitap oku","mind","normal"],["15 dakika ev düzeni","home","easy"],["Akşam bakım rutini","gentleman","easy"],
+    ["Harcamaları sisteme gir","wealth","easy"],["Partnerinle kaliteli iletişim","relationship","normal"],
+    ["Gece ekran kullanımını sınırla","discipline","easy"],["Ertesi günü planla","discipline","easy"]
+  ];
+  const today=dayKey();
+  dailyDefs.forEach((d,idx)=>{
+    const hist=[]; for(let i=1;i<=6;i++){ if(Math.random()<0.72) hist.push(dayKey(addDays(new Date(),-i))); }
+    const doneToday = idx<6; // ilk 6 görev bugün tamam
+    if(doneToday) hist.push(today);
+    state.tasks.push({ id:uid(), title:d[0], category:d[1], difficulty:d[2], xp:CONFIG.XP[d[2]], type:"daily",
+      priority:idx===4?"high":"normal", completed:doneToday, completedAt:doneToday?new Date().toISOString():null, history:hist, createdAt:Date.now() });
+  });
+  // Haftalık görev örneği
+  state.tasks.push({id:uid(),title:"Haftalık finans kontrolü",category:"wealth",difficulty:"normal",xp:25,type:"weekly",priority:"normal",completed:false,history:[],createdAt:Date.now()});
+
+  // XP geçmişi (son 7 gün) — grafik için
+  for(let i=6;i>=0;i--){ const d=addDays(new Date(),-i); const amt=[90,140,110,60,170,130,95][6-i]; pr.xpLog.push({k:dayKey(d),amount:amt,reason:"Gün",t:d.getTime()}); }
+  // Streak / clear geçmişi
+  for(let i=1;i<=5;i++) pr.dailyClear[dayKey(addDays(new Date(),-i))]=true;
+  pr.totalXP=3850; pr.bestStreak=12; pr.recoveryTokens=1;
+  const info=calcLevel(pr.totalXP); pr.level=info.level; pr.rank=calcRank(pr.level).code; pr.lastActiveKey=today;
+
+  // Antrenmanlar
+  const wk=[["Chest","Incline Dumbbell Press",4,10,32,2],["Back","Lat Pulldown",4,12,60,1],["Shoulders","Lateral Raise",4,15,12,1],["Arms","Cable Curl",3,12,25,2],["Legs","Bulgarian Split Squat",3,10,24,2]];
+  wk.forEach((w,i)=>state.workouts.push({id:uid(),date:dayKey(addDays(new Date(),-i-1)),muscle:w[0],exercise:w[1],sets:w[2],reps:w[3],weight:w[4],rir:w[5],rest:90,pr:false}));
+
+  // Vücut ölçümleri
+  [[-42,72,15,84,120,38.5],[-28,71.2,14,83,121,39],[-14,70.6,13.5,82,122,39.5],[0,70,13,81,123,40]].forEach(m=>{
+    state.bodyMeasurements.push({id:uid(),date:dayKey(addDays(new Date(),m[0])),weight:m[1],bodyFat:m[2],waist:m[3],shoulder:m[4],arm:m[5]});
+  });
+
+  // Tarifler (protein odaklı)
+  const recipes=[
+    {name:"Lorlu Yüksek Proteinli Omlet",meal:"Kahvaltı",protein:38,kcal:420,carb:6,ingredients:["3 yumurta","100g lor","1 tk zeytinyağı","Maydanoz","Tuz, karabiber"],steps:["Yumurtaları çırp","Lor ve baharatları ekle","Kısık ateşte pişir"],timesCooked:4,favorite:true},
+    {name:"Menemen ve Yumurta",meal:"Kahvaltı",protein:26,kcal:360,carb:12,timesCooked:2},
+    {name:"Protein Pancake",meal:"Kahvaltı",protein:32,kcal:390,carb:34,timesCooked:1},
+    {name:"Tavuk Fajita",meal:"Akşam",protein:52,kcal:560,carb:40,ingredients:["200g tavuk göğsü","1 biber","1 soğan","Tortilla","Baharat"],steps:["Tavuğu marine et","Sebzelerle soteleyin","Tortilla ile servis"],timesCooked:7},
+    {name:"Teriyaki Tavuk",meal:"Akşam",protein:48,kcal:520,carb:45,timesCooked:3},
+    {name:"Izgara Köfte ve Pilav",meal:"Akşam",protein:44,kcal:600,carb:55,timesCooked:2},
+    {name:"Somon ve Fırın Patates",meal:"Akşam",protein:40,kcal:580,carb:38,timesCooked:1},
+    {name:"Ev Yapımı Yüksek Proteinli Burger",meal:"Akşam",protein:46,kcal:640,carb:42,timesCooked:0}
+  ];
+  recipes.forEach(r=>state.recipes.push({id:uid(),fat:15,carb:r.carb||30,favorite:false,mealPrep:true,ingredients:[],steps:[],...r}));
+
+  // Kitaplar
+  state.books.push({id:uid(),title:"Atomik Alışkanlıklar",author:"James Clear",category:"Psikoloji",pages:320,read:210,status:"Okunuyor",lastRead:dayKey(addDays(new Date(),-1))});
+  state.books.push({id:uid(),title:"Zengin Baba Yoksul Baba",author:"R. Kiyosaki",category:"Finans",pages:280,read:280,status:"Bitti",lastRead:dayKey(addDays(new Date(),-20))});
+
+  // Hobiler
+  [["Boks","Combat","Başlangıç",6,9,"Solo"],["Poligon","Precision","Orta",3,4,"Her ikisi"],["Motosiklet","Riding","Orta",12,40,"Her ikisi"],["Trekking","Outdoor","Başlangıç",4,10,"Couple"]].forEach(h=>
+    state.hobbies.push({id:uid(),name:h[0],category:h[1],level:h[2],sessions:h[3],hours:h[4],spent:0,soloCouple:h[5],start:dayKey(addDays(new Date(),-60))}));
+
+  // Kariyer becerileri (skill tree)
+  [["HTML",5],["CSS",4],["JavaScript",4],["TypeScript",3],["Angular",3],["UI/UX",3],["Figma",4],["Git",3],["Clean Code",2],["API Integration",2]].forEach(s=>
+    state.careerSkills.push({id:uid(),name:s[0],current:s[1],target:5}));
+
+  // Couple aktiviteleri
+  const acts=[["Karting","Adventure",800,true],["Şehir Manzaralı Akşam Yemeği","Elegant",1500,true],["Birlikte Yemek Yapmak","Home",300,true],["Poligon","Adventure",600,false],["Müze Gezisi","Elegant",200,false],["Birlikte Yürüyüş","Healthy",0,false],["Gelecek Planı Konuşmak","Growth",0,false]];
+  acts.forEach(a=>state.relationshipActivities.push({id:uid(),name:a[0],category:a[1],budget:a[2],planned:a[3],completed:a[3],date:a[3]?dayKey(addDays(new Date(),-Math.floor(Math.random()*10))):null,rating:a[3]?4+Math.round(Math.random()):null}));
+  state.relationshipRituals={quality:true,checkin:true};
+
+  // Finans
+  state.finance.snapshots.push({date:dayKey(addDays(new Date(),-30)),income:65000,fixed:22000,variable:12000,debt:0,savings:15000,investment:12000,emergency:40000,netWorth:180000});
+  state.finance.snapshots.push({date:dayKey(),income:68000,fixed:22000,variable:11000,debt:0,savings:18000,investment:15000,emergency:52000,netWorth:210000});
+  state.finance.engines=[
+    {name:"Ana Kariyer Geliri",status:"Aktif",monthlyTarget:68000,actual:68000,hours:160,learnLevel:"İleri",risk:"Düşük",nextAction:"Teknik yetkinliği derinleştir"},
+    {name:"İçerik Üretimi",status:"Hazırlık",monthlyTarget:15000,actual:2000,hours:20,learnLevel:"Orta",risk:"Düşük",nextAction:"Düzenli yayın sistemi kur"},
+    {name:"Trade / Yatırım Öğrenme",status:"Hazırlık",monthlyTarget:0,actual:0,hours:12,learnLevel:"Başlangıç",risk:"Yüksek",nextAction:"Demo hesapta strateji test et"}
+  ];
+
+  // Boss Missions
+  state.bossMissions=[
+    {id:uid(),title:"Yeni Eve Eksiksiz Yerleş",desc:"Operasyon merkezi kurulumu",deadline:dayKey(addDays(new Date(),45)),reward:"Home Commander",status:"Devam",progress:0,statBoost:["discipline","lifestyle"],subtasks:[{title:"Temel mobilya",done:true},{title:"Mutfak ekipmanları",done:true},{title:"Çalışma alanı",done:false},{title:"Dolap düzeni",done:false}]},
+    {id:uid(),title:"75 kg Estetik Fizik",desc:"V-taper hedefi",deadline:dayKey(addDays(new Date(),160)),reward:"Physique Ascension",status:"Devam",progress:0,statBoost:["physique","strength"],subtasks:[{title:"70 kg → 72 kg",done:false},{title:"Yağ %13 → %11",done:false},{title:"Kol 40 → 42 cm",done:false}]},
+    {id:uid(),title:"100 Günlük Spor Disiplini",desc:"Kesintisiz antrenman serisi",deadline:dayKey(addDays(new Date(),100)),reward:"Iron Body",status:"Devam",progress:0,statBoost:["discipline","strength"],subtasks:[{title:"İlk 30 gün",done:false},{title:"60 gün",done:false},{title:"100 gün",done:false}]}
+  ];
+
+  // Roadmap + haftalık plan
+  state.roadmap={ d30:["Ev düzeninin kurulması","Günlük rutinlerin oturtulması","Spor sürekliliği","5 temel tarif öğrenmek"].map((t,i)=>({text:t,done:i<2})),
+    d90:["Belirgin fiziksel gelişim","10-12 tarif öğrenmek","3 yeni hobi deneyimi","4-6 kitap"].map(t=>({text:t,done:false})),
+    y1:["Güçlü estetik fizik","20-25 kitap","4 hobide yetkinlik","Net varlık ilerlemesi"].map(t=>({text:t,done:false})) };
+  state.weeklyPlan={0:{work:"İş 09-18",sport:"Ağırlık antrenmanı",meal:"Protein akşam",learn:"20 dk kitap"},2:{work:"İş 09-18",sport:"Antrenman",relation:"Couple aktivitesi"},5:{sport:"Poligon / motosiklet",relation:"Kaliteli aktivite"},6:{home:"Temizlik + meal prep",work:"Finans kontrolü"}};
+
+  // Bugünkü check-in
+  state.dailyCheckIns.push({k:today,sleep:7,quality:7,energy:8,mood:8,goal:"Antrenman + teknik çalışma",realistic:7,note:"Odaklı gün"});
+  state.settings.demoLoaded=true;
+}
+
+/* ---- Global olaylar ---- */
+function bindGlobal(){
+  // Görev satırları (event delegation — dashboard + quests)
+  document.addEventListener("click",e=>{
+    const q=e.target.closest(".quest[data-id]"); const actBtn=e.target.closest("[data-act]");
+    if(q&&actBtn){ const id=q.dataset.id, act=actBtn.dataset.act;
+      if(act==="toggle") completeTask(id,e);
+      else if(act==="edit") openTaskModal(state.tasks.find(t=>t.id===id));
+      else if(act==="del") confirmModal("Görevi Sil","Bu görev kalıcı olarak silinecek.",()=>deleteTask(id),{danger:true,yesLabel:"Sil"});
+    }
+  });
+  // Gün geçişi kontrolü (her 5 dk)
+  setInterval(()=>{ const prev=state.progression.lastActiveKey; dayRollover(); if(prev!==state.progression.lastActiveKey){ saveState(); updateTopbar(); if(activeView==="command")renderDashboard(); } },300000);
+}
+
+/* ---- INIT ---- */
+async function init(){
+  if(typeof indexedDB!=="undefined"){ try{ await IDB.open(); }catch(e){} }
+  const loaded = await loadStateAsync();
+  if(loaded){ state=loaded; }
+  else{ state=defaultState(); seedDemo(); } // ilk açılışta demo verileri
+  // Ayarları uygula
+  document.documentElement.dataset.motion = state.settings.motion || "full";
+  buildShell(); bindGlobal();
+  SILENT=true;
+  dayRollover(); refreshStats(); evaluateAchievements();
+  // Kutlama tetiklenmesin diye görülen seviye/rank'ı senkronla
+  state.progression.seenLevel=state.progression.level; state.progression.seenRank=state.progression.rank;
+  SILENT=false;
+  saveState(); updateTopbar(); router("command");
+  registerPWA();
+}
+
+/* ---- PWA: service worker kaydı + kurulum istemi ---- */
+let deferredPrompt=null;
+if(typeof window!=="undefined"){
+  window.addEventListener("beforeinstallprompt",(e)=>{ e.preventDefault(); deferredPrompt=e; });
+  window.addEventListener("appinstalled",()=>{ deferredPrompt=null; toast("Kuruldu","FATIH SYSTEM ana ekrana eklendi.","gold"); });
+}
+function registerPWA(){
+  if(typeof navigator!=="undefined" && "serviceWorker" in navigator && location.protocol!=="file:"){
+    navigator.serviceWorker.register("./sw.js").catch((e)=>console.warn("SW kayıt:",e));
+  }
+}
+function installApp(){
+  if(deferredPrompt){ // Android / masaüstü Chrome
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.finally(()=>{ deferredPrompt=null; });
+    return;
+  }
+  // iOS Safari veya istem yoksa: elle ekleme talimatı
+  const iOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  openModal(`<div class="modal-head"><h3>Ana Ekrana Ekle</h3><button class="x-btn" data-close>${ic("x")}</button></div>
+    <div class="modal-body">
+      ${iOS?`<p class="sub" style="font-size:13.5px;line-height:1.7">
+        <b style="color:var(--text)">iPhone (Safari):</b><br>
+        1. Alttaki <b>Paylaş</b> ikonuna dokun (kare + yukarı ok).<br>
+        2. <b>"Ana Ekrana Ekle"</b>yi seç.<br>
+        3. Sağ üstten <b>Ekle</b>.<br><br>
+        Uygulama artık ana ekranında; oradan açtığında tam ekran ve offline çalışır.</p>`
+      :`<p class="sub" style="font-size:13.5px;line-height:1.7">
+        Tarayıcı menüsünden <b>"Uygulamayı yükle"</b> / <b>"Ana ekrana ekle"</b> seçeneğini kullan.
+        Görünmüyorsa sayfayı bir kez yenile.</p>`}
+    </div>`);
+}
+
+// SILENT modunda görsel bildirimleri bastır
+const _toast=toast; toast=function(...a){ if(SILENT)return; return _toast(...a); };
+const _checkAscension=checkAscension; checkAscension=function(){ if(SILENT){ const pr=state.progression; pr.seenLevel=pr.level; pr.seenRank=pr.rank; return; } return _checkAscension(); };
+
+document.addEventListener("DOMContentLoaded",init);
+</script>
+</body>
+</html>
