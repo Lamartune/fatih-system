@@ -1,7 +1,7 @@
 /* FATIH SYSTEM — Service Worker
    Görev: uygulama kabuğunu önbelleğe al -> offline çalışsın, hızlı açılsın.
    Sürüm değişince CACHE adını artır (v1 -> v2) ki eski önbellek temizlensin. */
-const CACHE = "fatih-system-v1";
+const CACHE = "fatih-system-v2";
 
 // Uygulamanın çekirdek dosyaları (aynı klasörde)
 const APP_SHELL = [

@@ -475,6 +475,12 @@ a{color:inherit;text-decoration:none}
 .cel-lines i{position:absolute;left:50%;top:50%;width:2px;height:120%;background:linear-gradient(transparent,rgba(109,93,252,.4),transparent);transform-origin:top center;animation:rayspin 8s linear infinite}
 @keyframes rayspin{to{transform:rotate(360deg)}}
 
+/* Rewind reveal animasyonu */
+.rw-card{opacity:0;transform:translateY(18px) scale(.98);animation:rwIn .55s var(--ease) forwards}
+@keyframes rwIn{to{opacity:1;transform:none}}
+.rw-big{font-family:var(--font-tech);font-size:38px;color:var(--gold);line-height:1;text-shadow:0 0 18px rgba(216,182,106,.35)}
+html[data-motion="off"] .rw-card{opacity:1;transform:none;animation:none}
+
 /* ============================================================
    11. ÖZEL KARTLAR (skill/hobby/boss/achievement/roadmap)
    ============================================================ */
@@ -717,7 +723,8 @@ const ICONS = {
   cart:P('<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h11l2-8H6"/>'),
   download:P('<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>'),
   upload:P('<path d="M12 21V9M7 14l5-5 5 5M4 3h16"/>'),
-  refresh:P('<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>')
+  refresh:P('<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>'),
+  rewind:P('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 8v4l3 2"/>')
 };
 const ic = (name)=>ICONS[name]||ICONS.info;
 
@@ -908,7 +915,6 @@ function computeStats(){
   state.bossMissions.forEach(b=>{ if(b.status==="Tamamlandı"){ (b.statBoost||["discipline"]).forEach(s=>base[s]+=5); } });
   // Couple aktiviteleri -> relationship/lifestyle
   state.relationshipActivities.forEach(a=>{ if(a.completed){ base.relationship+=3.2; base.lifestyle+=1.6; } });
-  Object.values(state.relationshipRituals||{}).forEach(v=>{ if(v){ base.relationship+=2; } });
   // Beceriler -> career ; hobiler -> charisma/lifestyle
   state.careerSkills.forEach(s=> base.career += (s.current||0)*1.8 );
   state.hobbies.forEach(h=>{ base.charisma+=(h.sessions||0)*.5+3; base.lifestyle+=(h.sessions||0)*.35; });
@@ -965,6 +971,85 @@ function floatXP(amount, x, y){
 }
 
 /* ============================================================================
+   SES MOTORU (Web Audio API — harici ses dosyası yok, sentezlenir)
+   Otomatik oynatma politikası gereği ilk kullanıcı dokunuşunda "unlock" edilir.
+   ============================================================================ */
+const SFX = {
+  ctx:null, unlocked:false, master:null,
+  ensure(){
+    if(this.ctx) return this.ctx;
+    if(typeof window==="undefined") return null;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return null;
+    try{ this.ctx=new AC(); this.master=this.ctx.createGain(); this.master.gain.value=0.18; this.master.connect(this.ctx.destination); }catch(e){ this.ctx=null; }
+    return this.ctx;
+  },
+  unlock(){ const c=this.ensure(); if(c && c.state==="suspended"){ c.resume().catch(()=>{}); } this.unlocked=true; },
+  on(){ return state && state.settings && state.settings.sound && document.documentElement.dataset.motion!=="off"; },
+  // Tek nota: frekans, süre, dalga tipi, gecikme, ses
+  tone(freq, dur=0.12, type="sine", delay=0, vol=1){
+    const c=this.ensure(); if(!c) return;
+    const t0=c.currentTime+delay;
+    const o=c.createOscillator(), g=c.createGain();
+    o.type=type; o.frequency.setValueAtTime(freq,t0);
+    g.gain.setValueAtTime(0.0001,t0);
+    g.gain.exponentialRampToValueAtTime(vol,t0+0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+    o.connect(g); g.connect(this.master); o.start(t0); o.stop(t0+dur+0.02);
+  },
+  seq(notes, type="triangle"){ notes.forEach(([f,d,delay,v])=>this.tone(f,d,type,delay,v==null?1:v)); },
+  play(kind){
+    if(!this.on()) return; if(!this.ensure()) return;
+    switch(kind){
+      case "complete": this.tone(660,0.09,"sine",0,0.9); this.tone(880,0.11,"sine",0.06,0.7); break;
+      case "toggle":   this.tone(420,0.05,"sine",0,0.5); break;
+      case "xp":       this.tone(720,0.07,"triangle",0,0.5); break;
+      case "levelup":  this.seq([[523,0.12,0,0.9],[659,0.12,0.1,0.9],[784,0.12,0.2,0.9],[1046,0.28,0.32,1]]); break;
+      case "rankup":   this.seq([[392,0.16,0,0.9],[523,0.16,0.14,0.9],[659,0.16,0.28,0.9],[784,0.16,0.42,0.9],[1046,0.5,0.56,1]]); break;
+      case "achievement": this.seq([[880,0.1,0,0.8],[1174,0.14,0.09,0.9]]); break;
+      case "boss":     this.seq([[196,0.22,0,0.9],[262,0.18,0.18,0.8],[392,0.18,0.34,0.9],[523,0.5,0.5,1]],"sawtooth"); break;
+      case "warn":     this.tone(300,0.14,"square",0,0.5); break;
+      case "error":    this.tone(200,0.18,"square",0,0.6); this.tone(150,0.2,"square",0.1,0.6); break;
+    }
+  }
+};
+
+/* ============================================================================
+   GÖRSEL EFEKTLER — konfeti/parçacık patlaması (kutlamalar için)
+   ============================================================================ */
+function confettiBurst(opts={}){
+  if(typeof document==="undefined") return;
+  if(document.documentElement.dataset.motion==="off") return;
+  const cv=document.createElement("canvas");
+  const g = cv.getContext ? cv.getContext("2d") : null;
+  if(!g){ if(cv.remove) cv.remove(); return; } // canvas desteği yoksa sessizce çık
+  const colors=opts.colors||["#D8B66A","#6D5DFC","#22D3EE","#F8FAFC","#22C55E"];
+  const count=opts.count|| (document.documentElement.dataset.motion==="reduced"?26:70);
+  const W=(typeof innerWidth!=="undefined"?innerWidth:390), H=(typeof innerHeight!=="undefined"?innerHeight:800);
+  cv.width=W; cv.height=H;
+  cv.style.cssText="position:fixed;inset:0;z-index:600;pointer-events:none";
+  document.body.appendChild(cv);
+  const cx=opts.x!=null?opts.x:W/2, cy=opts.y!=null?opts.y:H*0.30;
+  const parts=Array.from({length:count},()=>{ const a=Math.random()*Math.PI*2, sp=4+Math.random()*8;
+    return { x:cx,y:cy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-4,g:0.16+Math.random()*0.12,
+      s:5+Math.random()*7, rot:Math.random()*6.28, vr:(Math.random()-0.5)*0.4,
+      c:colors[(Math.random()*colors.length)|0], life:1, shape:Math.random()<0.5?0:1 }; });
+  let frame=0;
+  (function loop(){
+    frame++; g.clearRect(0,0,W,H);
+    let alive=false;
+    parts.forEach(p=>{ if(p.life<=0)return; alive=true;
+      p.vy+=p.g; p.x+=p.vx; p.y+=p.vy; p.rot+=p.vr; p.life-=0.012;
+      g.save(); g.globalAlpha=Math.max(0,p.life); g.translate(p.x,p.y); g.rotate(p.rot); g.fillStyle=p.c;
+      if(p.shape){ g.beginPath(); g.arc(0,0,p.s/2,0,6.28); g.fill(); } else g.fillRect(-p.s/2,-p.s/2,p.s,p.s*0.6);
+      g.restore(); });
+    if(alive && frame<200) requestAnimationFrame(loop); else cv.remove();
+  })();
+}
+// Küçük haptik (mobil) — tamamlama/kutlama geri bildirimi
+function haptic(ms){ try{ if(navigator && navigator.vibrate && state.settings.sound) navigator.vibrate(ms); }catch(e){} }
+
+/* ============================================================================
    Bölüm D: Modal çerçevesi · Jenerik form · Onay · SVG grafik motoru
    ============================================================================ */
 let _modalOnClose=null;
@@ -1007,6 +1092,7 @@ function formModal({title, fields, values={}, submitLabel="Kaydet", size="", onS
     else if(f.type==="select") input=`<select id="${id}" name="${f.name}">${f.options.map(o=>{const[val,lab]=Array.isArray(o)?o:[o,o];return `<option value="${esc(val)}" ${String(val)===String(v)?"selected":""}>${esc(lab)}</option>`;}).join("")}</select>`;
     else if(f.type==="range") input=`<input type="range" id="${id}" name="${f.name}" min="${f.min??0}" max="${f.max??100}" step="${f.step??1}" value="${v||f.min||0}" oninput="this.closest('.field').querySelector('.range-val').textContent=this.value">`;
     else if(f.type==="checkbox") return `<label class="field-check"><input type="checkbox" id="${id}" name="${f.name}" ${v?"checked":""}> ${esc(f.label)}</label>`;
+    else if(f.type==="static") return `<div class="field"><label>${esc(f.label)}</label><div id="${id}" style="font-family:var(--font-tech);font-size:20px;color:var(--gold);padding:11px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)">${esc(v||"—")}</div>${f.help?`<div class="sub" style="margin-top:5px;font-size:11px">${esc(f.help)}</div>`:""}</div>`;
     else input=`<input type="${f.type||"text"}" id="${id}" name="${f.name}" placeholder="${esc(f.placeholder||"")}" value="${esc(v)}" ${f.min!=null?`min="${f.min}"`:""} ${f.max!=null?`max="${f.max}"`:""} ${f.step!=null?`step="${f.step}"`:""}>`;
     const rangeVal = f.type==="range"?`<span class="range-val">${v||f.min||0}</span>`:"";
     return `<div class="field"><label for="${id}">${esc(f.label)}${f.required?' *':''}${rangeVal}</label>${input}${f.help?`<div class="sub" style="margin-top:5px;font-size:11px">${esc(f.help)}</div>`:""}</div>`;
@@ -1022,6 +1108,7 @@ function formModal({title, fields, values={}, submitLabel="Kaydet", size="", onS
   $("#formSubmit").onclick=()=>{
     const out={}; let ok=true;
     fields.forEach(f=>{
+      if(f.type==="static") return; // salt-okunur, değer toplanmaz
       const node=$("#fld_"+f.name); if(!node) return;
       let val = f.type==="checkbox"?node.checked : (f.type==="number"||f.type==="range")?(node.value===""?null:Number(node.value)) : node.value.trim();
       if(f.required && (val===""||val==null)){ ok=false; node.style.borderColor="var(--danger)"; }
@@ -1104,8 +1191,8 @@ function countUp(node, to, {dur=700, prefix="", suffix=""}={}){
 const NAV=[
   ["command","Command Center","command"],["quests","Daily Quests","quest"],["weekly","Weekly Protocol","week"],
   ["body","Body","body"],["nutrition","Nutrition","nutrition"],["mind","Mind","mind"],["career","Career","career"],
-  ["wealth","Wealth","wealth"],["hobbies","Skills & Hobbies","hobby"],["relationship","Relationship","relationship"],
-  ["social","Social & Gentleman","social"],["home","Home System","home"],["achievements","Achievements","achievement"],
+  ["wealth","Wealth","wealth"],["hobbies","Skills & Hobbies","hobby"],["relationship","İlişki & Date","relationship"],
+  ["social","Social & Gentleman","social"],["home","Home System","home"],["rewind","Rewind","rewind"],["achievements","Achievements","achievement"],
   ["analytics","Analytics","analytics"],["roadmap","Roadmap","roadmap"],["settings","Settings","settings"]
 ];
 const BOTTOM=[["command","Ana","command"],["quests","Görev","quest"],["body","Body","body"],["boss","Boss","boss"],["settings","Ayar","settings"]];
@@ -1174,7 +1261,7 @@ const RENDERERS={
   nutrition:renderNutrition, mind:renderMind, career:renderCareer, wealth:renderWealth,
   hobbies:renderHobbies, relationship:renderRelationship, social:renderSocial, home:renderHome,
   achievements:renderAchievements, analytics:renderAnalytics, roadmap:renderRoadmap,
-  settings:renderSettings, boss:renderBoss
+  settings:renderSettings, boss:renderBoss, rewind:renderRewind
 };
 function router(view){
   if(!RENDERERS[view]) view="command";
@@ -1283,12 +1370,14 @@ function completeTask(id, evt){
     if(t.completedAt && dayKey(new Date(t.completedAt))===dayKey()){ removeXP(t.xp); }
     if(t.history) t.history=t.history.filter(k=>k!==dayKey());
     t.completedAt=null;
+    SFX.play("toggle");
   }else{
     t.completed=true; t.completedAt=new Date().toISOString();
     t.history=t.history||[]; if(!t.history.includes(dayKey())) t.history.push(dayKey());
     addXP(t.xp,t.title);
     if(evt&&evt.clientX) floatXP(t.xp,evt.clientX,evt.clientY);
     notify("Görev Tamamlandı",`${t.title} · +${t.xp} XP`,"success");
+    SFX.play("complete"); haptic(14);
   }
   afterTaskChange();
 }
@@ -1498,13 +1587,25 @@ function renderDashboard(){
   const activeBoss=state.bossMissions.filter(b=>b.status!=="Tamamlandı");
   const upcoming=state.tasks.filter(t=>t.due&&!t.completed&&new Date(t.due)>=fromKey(dayKey())).sort((a,b)=>new Date(a.due)-new Date(b.due)).slice(0,4);
 
+  const _hour=now().getHours(), _hasReview=state.dailyReviews.some(r=>r.k===dayKey());
+  const dayBanner=(()=>{ let icon,title,desc,btn,action;
+    if(!ci && _hour<12){ icon="moon"; title=`Günaydın, ${state.profile.name}`; desc="Güne kısa bir check-in ile başla — uyku, enerji, günün hedefi."; btn="Check-in"; action="openMorningCheckIn()"; }
+    else if(!_hasReview && _hour>=18){ icon="edit"; title="Günü Kapat"; desc="Bugünü 1 dakikada değerlendir, yarını netleştir."; btn="Değerlendir"; action="openEveningReview()"; }
+    else { icon="rewind"; title="Rewind"; desc="Neler yaptığını animasyonlu özetle gör."; btn="İzle"; action="router('rewind')"; }
+    return `<div class="card hoverable" style="margin-bottom:16px;display:flex;align-items:center;gap:14px;border-color:rgba(109,93,252,.4)">
+      <div class="s-ico" style="width:44px;height:44px;flex-shrink:0">${ic(icon)}</div>
+      <div style="flex:1;min-width:0"><b style="font-family:var(--font-display);font-size:15px">${esc(title)}</b><div class="sub" style="margin-top:2px">${desc}</div></div>
+      <button class="btn btn-primary" style="flex-shrink:0" onclick="${action}">${btn}</button></div>`;
+  })();
   $("#view-command").innerHTML=`
     <div class="view-head"><div><h1>Command Center</h1><p>${fmtLong()}</p></div>
       <div class="vh-actions">
+        <button class="btn" onclick="router('rewind')">${ic("rewind")} Rewind</button>
         <button class="btn" onclick="openMorningCheckIn()">${ic("moon")} Check-in</button>
-        <button class="btn" onclick="openEveningReview()">${ic("edit")} Gün Değerlendirme</button>
+        <button class="btn" onclick="openEveningReview()">${ic("edit")} Değerlendirme</button>
         <button class="btn btn-primary" onclick="openTaskModal()">${ic("plus")} Görev</button>
       </div></div>
+    ${dayBanner}
 
     <!-- STATUS WINDOW -->
     <div class="status-window" style="margin-bottom:16px">
@@ -2060,48 +2161,49 @@ function logHobby(id){ const h=state.hobbies.find(x=>x.id===id); if(!h)return;
     onSubmit:(v)=>{ h.sessions=(h.sessions||0)+1; h.hours=(h.hours||0)+(Number(v.hours)||0); h.spent=(h.spent||0)+(Number(v.spent)||0); h.lastActivity=dayKey(); addXP(25,"Hobi: "+h.name); saveState(); refreshStats(); evaluateAchievements(); updateTopbar(); renderHobbies(); toast("Seans Eklendi",`${h.name} · +25 XP`,"success"); } }); }
 function deleteHobby(id){ state.hobbies=state.hobbies.filter(h=>h.id!==id); saveState(); refreshStats(); renderHobbies(); }
 
-/* ---- RELATIONSHIP SYSTEM ---- */
+/* ---- RELATIONSHIP: sadece date & aktiviteler (ritüel/skor yok) ---- */
 const COUPLE_CATS=["Adventure","Elegant","Home","Healthy","Growth"];
-function relationshipScore(){
-  const acts=state.relationshipActivities; const done=acts.filter(a=>a.completed).length;
-  const rituals=Object.values(state.relationshipRituals||{}).filter(Boolean).length;
-  return clamp(40+done*4+rituals*3,0,100);
-}
+const DATE_IDEAS=["Poligon (atış) date'i","Go-kart yarışı","ATV / off-road","Paintball","Trekking rotası","Kamp","Kano / SUP","Tırmanış duvarı","Escape room","Şehir manzaralı akşam yemeği","Kahve tadımı","Müze / sanat galerisi","Motosiklet rotası","Doğa yürüyüşü + fotoğraf"];
 function renderRelationship(){
   const acts=state.relationshipActivities;
-  const score=relationshipScore();
-  const RITUALS=[["quality","Haftalık quality time"],["checkin","Haftalık ilişki check-in"],["date","Aylık özel date"],["trip","3 ayda bir kısa gezi"],["special","Özel gün planlama"],["goals","Birlikte hedef kontrolü"]];
-  const rit=state.relationshipRituals||{};
-  const actCard=(a)=>`<div class="hobby-card"><div class="b-head"><h4 style="font-size:14px">${esc(a.name)}</h4><span class="chip">${esc(a.category)}</span></div>
-    <div class="q-meta" style="margin:8px 0">${a.budget?`<span class="chip">${money(a.budget)}</span>`:""}${a.duration?`<span class="chip">${esc(a.duration)}</span>`:""}${a.completed?`<span class="chip diff-easy">Tamamlandı</span>`:a.planned?`<span class="chip diff-normal">Planlandı</span>`:""}</div>
+  const ideas=acts.filter(a=>!a.completed);
+  const done=acts.filter(a=>a.completed).sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
+  const rated=done.filter(a=>a.rating);
+  const avg=rated.length?(rated.reduce((s,a)=>s+Number(a.rating),0)/rated.length).toFixed(1):"—";
+  const card=(a)=>`<div class="hobby-card"><div class="b-head"><h4 style="font-size:14px">${esc(a.name)}</h4>${a.category?`<span class="chip">${esc(a.category)}</span>`:""}</div>
+    <div class="q-meta" style="margin:8px 0">${a.budget?`<span class="chip">${money(a.budget)}</span>`:""}${a.duration?`<span class="chip">${esc(a.duration)}</span>`:""}${a.completed&&a.date?`<span class="chip">${fmtDate(a.date).split(" ").slice(0,2).join(" ")}</span>`:""}${a.completed?`<span class="chip diff-legendary">★ ${a.rating||"—"}/5</span>`:a.planned?`<span class="chip diff-normal">Planlandı</span>`:""}</div>
+    ${a.completed&&a.note?`<div class="sub" style="margin-bottom:8px">${esc(a.note)}</div>`:""}
     <div style="display:flex;gap:6px;flex-wrap:wrap">
       ${!a.completed?`<button class="btn btn-sm ${a.planned?"":"btn-primary"}" onclick="planActivity('${a.id}')">${ic("clock")} ${a.planned?"Planlı":"Planla"}</button>
-      <button class="btn btn-sm btn-primary" onclick="completeActivity('${a.id}')">${ic("check")} Tamamla</button>`:`<span class="chip diff-legendary">★ ${a.rating||"—"}/5</span>`}
+      <button class="btn btn-sm btn-primary" onclick="completeActivity('${a.id}')">${ic("check")} Yaptık</button>`:""}
       <button class="btn btn-sm btn-danger" onclick="deleteActivity('${a.id}')">${ic("trash")}</button></div></div>`;
-  const grouped=COUPLE_CATS.map(cat=>{ const list=acts.filter(a=>a.category===cat); if(!list.length)return"";
-    return `<div style="margin-bottom:18px"><div class="sub" style="font-weight:700;margin-bottom:8px;color:var(--text-2)">${cat}</div><div class="grid g-3">${list.map(actCard).join("")}</div></div>`; }).join("");
   $("#view-relationship").innerHTML=`
-    <div class="view-head"><div><h1>Relationship System</h1><p>Ciddi ilişkiyi sağlıklı ve deneyim odaklı yürütmek için</p></div>
-      <div class="vh-actions"><button class="btn btn-primary" onclick="openActivityModal()">${ic("plus")} Aktivite</button></div></div>
-    <div class="grid g-3" style="margin-bottom:16px">
-      <div class="card" style="text-align:center"><div class="card-title" style="justify-content:center"><h3>İlişki Skoru</h3></div>${ringSVG(score,{label:"uyum",color:"var(--gold)"})}</div>
-      <div class="card span-2"><div class="card-title"><h3>İlişki Ritüelleri</h3></div>
-        <div class="grid g-2 checks">${RITUALS.map(([k,l])=>`<div class="chk ${rit[k]?"on":""}" onclick="toggleRitual('${k}')" style="cursor:pointer"><div class="box">${ic("check")}</div><span>${l}</span></div>`).join("")}</div></div>
+    <div class="view-head"><div><h1>Date & Aktiviteler</h1><p>Birlikte yapılacak deneyimleri planla ve kaydet</p></div>
+      <div class="vh-actions"><button class="btn btn-primary" onclick="openActivityModal()">${ic("plus")} Date Ekle</button></div></div>
+    <div class="card" style="margin-bottom:16px"><div class="card-title"><h3>Hızlı Date Fikirleri</h3><span class="sub">dokun → planına ekle</span></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${DATE_IDEAS.map(d=>`<button class="chip" style="cursor:pointer" onclick="quickDate('${esc(d).replace(/'/g,"")}')">+ ${esc(d)}</button>`).join("")}</div></div>
+    <div class="grid g-4" style="margin-bottom:16px">
+      <div class="card"><div class="sub">Planda</div><div class="tech" style="font-size:28px">${ideas.length}</div></div>
+      <div class="card"><div class="sub">Yapılan</div><div class="tech" style="font-size:28px">${done.length}</div></div>
+      <div class="card"><div class="sub">Son 30 Gün</div><div class="tech" style="font-size:28px">${done.filter(a=>a.date&&daysBetween(fromKey(a.date),new Date())<30).length}</div></div>
+      <div class="card"><div class="sub">Ort. Puan</div><div class="tech" style="font-size:28px">${avg}</div></div>
     </div>
-    <div class="view-head" style="margin-bottom:12px"><h1 style="font-size:16px;font-family:var(--font-body);font-weight:700">Couple Activity Database</h1></div>
-    ${acts.length?grouped:emptyState("Aktivite yok. İlk couple aktivitesini ekle.","relationship")}`;
+    <div class="view-head" style="margin-bottom:12px"><h1 style="font-size:16px;font-family:var(--font-body);font-weight:700">Planda & Fikirler</h1></div>
+    <div class="grid g-3" style="margin-bottom:20px">${ideas.length?ideas.map(card).join(""):emptyState("Fikir yok. Yukarıdaki hızlı fikirlerden birine dokun.","relationship")}</div>
+    <div class="view-head" style="margin-bottom:12px"><h1 style="font-size:16px;font-family:var(--font-body);font-weight:700">Yapılan Date'ler</h1></div>
+    <div class="grid g-3">${done.length?done.map(card).join(""):emptyState("Henüz tamamlanan date yok.","relationship")}</div>`;
 }
-function openActivityModal(){ formModal({ title:"Couple Aktivite",
-  fields:[{name:"name",label:"Aktivite",type:"text",required:true},{name:"category",label:"Kategori",type:"select",options:COUPLE_CATS,half:true},
+function quickDate(name){ state.relationshipActivities.push({id:uid(),name,category:"Adventure",planned:true,completed:false,date:dayKey()}); saveState(); renderRelationship(); toast("Plana Eklendi",name,"success"); }
+function openActivityModal(){ formModal({ title:"Date / Aktivite",
+  fields:[{name:"name",label:"Ne yapacaksınız?",type:"text",required:true,placeholder:"Örn. Go-kart yarışı"},{name:"category",label:"Tür",type:"select",options:COUPLE_CATS,half:true},
     {name:"budget",label:"Tahmini bütçe (₺)",type:"number",half:true},{name:"duration",label:"Süre",type:"text",half:true,placeholder:"2-3 saat"},
-    {name:"place",label:"Mekan türü",type:"text",half:true}],
-  onSubmit:(v)=>{ state.relationshipActivities.push({id:uid(),planned:false,completed:false,...v}); saveState(); renderRelationship(); toast("Eklendi",v.name,"success"); } }); }
+    {name:"place",label:"Mekan / yer",type:"text",half:true}],
+  onSubmit:(v)=>{ state.relationshipActivities.push({id:uid(),planned:true,completed:false,date:dayKey(),...v}); saveState(); renderRelationship(); toast("Eklendi",v.name,"success"); } }); }
 function planActivity(id){ const a=state.relationshipActivities.find(x=>x.id===id); if(a){a.planned=true; a.date=a.date||dayKey(); saveState(); renderRelationship(); toast("Planlandı",a.name,"success");} }
 function completeActivity(id){ const a=state.relationshipActivities.find(x=>x.id===id); if(!a)return;
-  formModal({ title:"Aktiviteyi Tamamla",fields:[{name:"rating",label:"Puanın (1-5)",type:"range",min:1,max:5,value:4},{name:"note",label:"Not",type:"textarea"}],
-    onSubmit:(v)=>{ a.completed=true; a.planned=true; a.date=dayKey(); a.rating=v.rating; a.note=v.note; addXP(50,"Couple: "+a.name); notify("Kaliteli Zaman",a.name,"success"); toast("Tamamlandı",`${a.name} · +50 XP`,"gold"); saveState(); refreshStats(); evaluateAchievements(); updateTopbar(); renderRelationship(); } }); }
+  formModal({ title:"Date'i Kaydet · "+a.name,fields:[{name:"rating",label:"Nasıldı? (1-5)",type:"range",min:1,max:5,value:4},{name:"note",label:"Not / anı",type:"textarea"}],
+    onSubmit:(v)=>{ a.completed=true; a.planned=true; a.date=dayKey(); a.rating=v.rating; a.note=v.note; addXP(50,"Couple: "+a.name); notify("Date Tamamlandı",a.name,"success"); toast("Kaydedildi",`${a.name} · +50 XP`,"gold"); SFX.play("achievement"); saveState(); refreshStats(); evaluateAchievements(); updateTopbar(); renderRelationship(); } }); }
 function deleteActivity(id){ state.relationshipActivities=state.relationshipActivities.filter(a=>a.id!==id); saveState(); refreshStats(); renderRelationship(); }
-function toggleRitual(k){ state.relationshipRituals=state.relationshipRituals||{}; state.relationshipRituals[k]=!state.relationshipRituals[k]; if(state.relationshipRituals[k])addXP(15,"İlişki ritüeli"); saveState(); refreshStats(); updateTopbar(); renderRelationship(); }
 
 /* ---- SOCIAL & GENTLEMAN ---- */
 const GENTLEMAN=[["hair","Saç bakımı"],["beard","Sakal bakımı"],["skin","Cilt bakımı"],["mouth","Ağız bakımı"],["nails","Tırnak bakımı"],["perfume","Parfüm"],["outfit","Kıyafet hazırlığı"],["shoes","Ayakkabı temizliği"],["wardrobe","Gardırop kontrolü"],["posture","Duruş çalışması"],["voice","Ses/konuşma pratiği"],["etiquette","Masa adabı"]];
@@ -2266,7 +2368,7 @@ function evaluateAchievements(){
   ACHIEVEMENTS.forEach(a=>{
     if(state.achievements.some(x=>x.id===a.id)) return;
     let ok=false; try{ ok=a.check(); }catch(e){ ok=false; }
-    if(ok){ state.achievements.push({id:a.id,date:dayKey()}); if(a.xp)addXP(a.xp,"Achievement: "+a.name); notify("Achievement Unlocked",a.name,"level"); toast("Achievement",a.name+(a.xp?` · +${a.xp} XP`:""),"gold"); }
+    if(ok){ state.achievements.push({id:a.id,date:dayKey()}); if(a.xp)addXP(a.xp,"Achievement: "+a.name); notify("Achievement Unlocked",a.name,"level"); toast("Achievement",a.name+(a.xp?` · +${a.xp} XP`:""),"gold"); if(!SILENT){ SFX.play("achievement"); haptic(20); } }
   });
 }
 function renderAchievements(){
@@ -2332,18 +2434,42 @@ function renderAnalytics(){
 }
 
 /* ---- CHECK-IN / REVIEW ---- */
+// Yatış-kalkış saatinden uyku süresini hesapla (gece yarısını geçişi handle eder)
+function computeSleep(bed, wake){
+  if(!bed || !wake) return null;
+  const [bh,bm]=bed.split(":").map(Number), [wh,wm]=wake.split(":").map(Number);
+  if([bh,bm,wh,wm].some(n=>Number.isNaN(n))) return null;
+  let mins=(wh*60+wm)-(bh*60+bm);
+  if(mins<=0) mins+=24*60; // örn. 23:30 -> 07:15 (ertesi gün)
+  return mins/60; // saat (ondalık)
+}
+function fmtDuration(hours){
+  if(hours==null) return "—";
+  const h=Math.floor(hours+1e-9), m=Math.round((hours-h)*60);
+  return `${h} sa ${m} dk`;
+}
 function openMorningCheckIn(){
   const ex=getTodayCheckIn()||{};
+  const bed0=ex.bedTime||"23:30", wake0=ex.wakeTime||"07:00";
   formModal({ title:"Sabah Check-in", size:"lg",
-    fields:[{name:"sleep",label:"Uyku süresi (saat)",type:"number",step:"0.5",value:ex.sleep,half:true},
+    fields:[{name:"bedTime",label:"Yatış saati",type:"time",value:bed0,half:true},
+      {name:"wakeTime",label:"Kalkış saati",type:"time",value:wake0,half:true},
+      {name:"sleepOut",label:"Uyku süresi (otomatik)",type:"static",value:fmtDuration(computeSleep(bed0,wake0)),help:"Yatış ve kalkış saatinden hesaplanır"},
       {name:"quality",label:"Uyku kalitesi (1-10)",type:"range",min:1,max:10,value:ex.quality||7,half:true},
       {name:"energy",label:"Enerji (1-10)",type:"range",min:1,max:10,value:ex.energy||7,half:true},
       {name:"mood",label:"Ruh hâli (1-10)",type:"range",min:1,max:10,value:ex.mood||7,half:true},
-      {name:"goal",label:"Günün ana hedefi",type:"text",value:ex.goal},
       {name:"realistic",label:"Bugün kaç görev gerçekçi?",type:"number",value:ex.realistic,half:true},
+      {name:"goal",label:"Günün ana hedefi",type:"text",value:ex.goal},
       {name:"note",label:"Kısa not",type:"textarea",value:ex.note}],
-    onSubmit:(v)=>{ v.k=dayKey(); state.dailyCheckIns=state.dailyCheckIns.filter(c=>c.k!==dayKey()); state.dailyCheckIns.push(v);
-      if(!ex.k)addXP(10,"Check-in"); saveState(); refreshStats(); updateTopbar(); if(activeView==="command")renderDashboard(); toast("Check-in Kaydedildi","Güne hazırsın.","success"); } });
+    onSubmit:(v)=>{
+      v.sleep=computeSleep(v.bedTime,v.wakeTime); // analytics/öneri motoru bu sayıyı kullanır
+      v.k=dayKey(); state.dailyCheckIns=state.dailyCheckIns.filter(c=>c.k!==dayKey()); state.dailyCheckIns.push(v);
+      if(!ex.k)addXP(10,"Check-in"); saveState(); refreshStats(); updateTopbar(); if(activeView==="command")renderDashboard();
+      toast("Check-in Kaydedildi",`Uyku: ${fmtDuration(v.sleep)} · güne hazırsın.`,"success"); } });
+  // Yatış/kalkış değişince süreyi canlı güncelle
+  const bed=$("#fld_bedTime"), wake=$("#fld_wakeTime"), out=$("#fld_sleepOut");
+  if(bed&&wake&&out){ const upd=()=>{ out.textContent=fmtDuration(computeSleep(bed.value,wake.value)); };
+    ["input","change"].forEach(ev=>{ bed.addEventListener(ev,upd); wake.addEventListener(ev,upd); }); }
 }
 function openEveningReview(){
   formModal({ title:"Gün Değerlendirme", size:"lg",
@@ -2372,6 +2498,7 @@ function showLevelUp(level){
       <div class="cel-msg">${LEVEL_MSG[level%LEVEL_MSG.length]}</div>
       <div class="chip" style="margin:6px auto">${calcRank(level).label}</div><br>
       <button class="btn btn-gold" style="margin-top:14px" data-close>Devam Et</button></div></div>`);
+  SFX.play("levelup"); haptic([20,40,20]); confettiBurst();
 }
 function showRankUp(rankCode){
   const label=rankLabel(rankCode);
@@ -2380,12 +2507,77 @@ function showRankUp(rankCode){
       <div style="font-family:var(--font-display);font-size:18px;color:var(--gold);letter-spacing:.1em;margin-bottom:8px">${label.toUpperCase()}</div>
       <div class="cel-msg">Yeni rank kilidi açıldı. Sistem, artan potansiyelini tanıyor · ${fmtDate()}</div>
       <button class="btn btn-gold" style="margin-top:14px" data-close>Yeni Rank'i Kabul Et</button></div></div>`);
+  SFX.play("rankup"); haptic([30,50,30,50]); confettiBurst({count:110}); setTimeout(()=>confettiBurst({count:60}),250);
 }
 function showBossComplete(b){
   openModal(`<div class="celebrate"><div class="cel-glow"></div><div class="cel-lines">${celebrateRays()}</div>
     <div class="cel-body"><div class="eyebrow">Boss Cleared</div><div class="big" style="font-size:30px">${esc(b.title)}</div>
       <div class="cel-msg">Büyük hedef tamamlandı. +250 XP${b.reward?` · Ödül: ${esc(b.reward)}`:""}</div>
       <button class="btn btn-gold" style="margin-top:14px" data-close>Zafer</button></div></div>`);
+  SFX.play("boss"); haptic([40,60,40]); confettiBurst({count:100});
+}
+
+/* ---- REWIND: dün / 7 gün / 30 gün animasyonlu özet ---- */
+function rewindData(mode){
+  let start, end=new Date(), label, sub;
+  if(mode==="yesterday"){ start=addDays(new Date(),-1); end=start; label="Dün"; sub=fmtLong(start); }
+  else if(mode==="month"){ start=addDays(new Date(),-29); label="Son 30 Gün"; sub=`${fmtDate(start)} – ${fmtDate(end)}`; }
+  else { mode="week"; start=addDays(new Date(),-6); label="Son 7 Gün"; sub=`${fmtDate(start)} – ${fmtDate(end)}`; }
+  const s0=fromKey(dayKey(start)), e0=fromKey(dayKey(end));
+  const inR=(k)=>{ if(!k) return false; const d=fromKey(k); return d>=s0 && d<=e0; };
+  const logs=state.progression.xpLog.filter(l=>inR(l.k));
+  const xp=logs.filter(l=>l.amount>0).reduce((a,b)=>a+b.amount,0);
+  const cnt=(pref)=>logs.filter(l=>(l.reason||"").startsWith(pref)).length;
+  let tasksDone=0; state.tasks.forEach(t=>{ (t.history||[]).forEach(k=>{ if(inR(k)) tasksDone++; }); });
+  const workouts=state.workouts.filter(w=>inR(w.date)).length;
+  const dates=state.relationshipActivities.filter(a=>a.completed&&inR(a.date)).length;
+  const booksDone=cnt("Kitap bitti");
+  const recipes=cnt("Tarif");
+  const hobbies=cnt("Hobi");
+  const prs=logs.filter(l=>(l.reason||"").startsWith("PR")).length;
+  const ach=state.achievements.filter(a=>inR(a.date));
+  const byDay={}; logs.forEach(l=>{ if(l.amount>0) byDay[l.k]=(byDay[l.k]||0)+l.amount; });
+  const activeDays=Object.keys(byDay).length;
+  let best=null; Object.entries(byDay).forEach(([k,v])=>{ if(!best||v>best.v) best={k,v}; });
+  return {mode,label,sub,xp,tasksDone,workouts,dates,booksDone,recipes,hobbies,prs,ach,activeDays,best};
+}
+function renderRewind(animate=true){
+  state._rewind=state._rewind||"week";
+  const d=rewindData(state._rewind);
+  const modes=[["yesterday","Dün"],["week","7 Gün"],["month","30 Gün"]];
+  const stat=(icon,val,label,i,suffix="")=>`<div class="card rw-card" style="animation-delay:${(i*0.07+0.1).toFixed(2)}s;text-align:center">
+     <div class="s-ico" style="margin:0 auto 8px">${ic(icon)}</div>
+     <div class="rw-big" data-count="${val}" data-suffix="${suffix}">0</div><div class="sub" style="margin-top:4px">${label}</div></div>`;
+  const headline = d.xp>0 ? `${d.activeDays} aktif gün · ${nf(d.xp)} XP` : "Bu dönemde kayıt az. Yeni bir seri başlat.";
+  $("#view-rewind").innerHTML=`
+    <div class="view-head"><div><h1>Rewind</h1><p>Neler yaptın — geriye dönük özet</p></div>
+      <div class="vh-actions"><div class="seg" id="rwSeg">${modes.map(([k,l])=>`<button class="${state._rewind===k?"on":""}" data-rw="${k}">${l}</button>`).join("")}</div></div>
+    <div class="status-window rw-card" style="margin-bottom:16px;animation-delay:.02s">
+      <div style="font-family:var(--font-tech);letter-spacing:.28em;font-size:11px;color:var(--secondary);text-transform:uppercase">${esc(d.label)}</div>
+      <h2 style="font-family:var(--font-display);font-size:26px;margin:8px 0 4px">${esc(headline)}</h2>
+      <div class="sub">${esc(d.sub)}</div>
+    </div>
+    <div class="grid g-4" style="margin-bottom:16px">
+      ${stat("spark",d.xp,"Kazanılan XP",0)}
+      ${stat("quest",d.tasksDone,"Tamamlanan görev",1)}
+      ${stat("dumbbell",d.workouts,"Antrenman",2)}
+      ${stat("fire",d.activeDays,"Aktif gün",3)}
+      ${stat("relationship",d.dates,"Date",4)}
+      ${stat("book",d.booksDone,"Biten kitap",5)}
+      ${stat("nutrition",d.recipes,"Tarif",6)}
+      ${stat("trophy",d.ach.length,"Achievement",7)}
+    </div>
+    ${d.best?`<div class="card rw-card" style="animation-delay:.72s;margin-bottom:16px"><div class="card-title"><h3>En Güçlü Gün</h3></div>
+      <div class="tech" style="font-size:20px;color:var(--gold)">${fmtLong(fromKey(d.best.k))}</div>
+      <div class="sub" style="margin-top:4px">${nf(d.best.v)} XP kazanıldı</div></div>`:""}
+    ${d.ach.length?`<div class="card rw-card" style="animation-delay:.82s;margin-bottom:16px"><div class="card-title"><h3>Açılan Achievement'lar</h3></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${d.ach.map(a=>{const def=ACHIEVEMENTS.find(x=>x.id===a.id);return def?`<span class="chip rar-${def.rarity}" style="border-color:var(--rar);color:var(--rar)">${esc(def.name)}</span>`:"";}).join("")}</div></div>`:""}
+    <div class="rw-card" style="animation-delay:.92s;text-align:center">
+      <button class="btn btn-gold" onclick="renderRewind(true)">${ic("rewind")} Tekrar Oynat</button></div>`;
+  $("#rwSeg").addEventListener("click",e=>{ const b=e.target.closest("[data-rw]"); if(b){ state._rewind=b.dataset.rw; renderRewind(true); } });
+  $$("#view-rewind [data-count]").forEach((el,i)=>{ const to=Number(el.dataset.count)||0, sfx=el.dataset.suffix||"";
+    setTimeout(()=>countUp(el,to,{suffix:sfx}),160+i*80); });
+  if(animate && d.xp>0){ setTimeout(()=>confettiBurst({count:60}),380); SFX.play("achievement"); }
 }
 
 /* ---- SETTINGS ---- */
@@ -2427,7 +2619,7 @@ function renderSettings(){
       </div></div>
     <div class="card"><div class="card-title"><h3>Haftalık Review</h3></div>
       <button class="btn btn-primary" onclick="openWeeklyReview()">${ic("edit")} Haftalık Değerlendirme Başlat</button></div>`;
-  $("#setSound").onchange=e=>{s.sound=e.target.checked;saveState();};
+  $("#setSound").onchange=e=>{s.sound=e.target.checked;saveState(); if(s.sound){ SFX.unlock(); SFX.play("levelup"); } };
   $("#setMotion").onchange=e=>{s.motion=e.target.value;document.documentElement.dataset.motion=s.motion;saveState();toast("Güncellendi","Animasyon ayarı uygulandı.","success");};
   $("#setRecovery").onchange=e=>{s.recovery=e.target.checked;saveState();};
   $("#setAutoReset").onchange=e=>{s.autoReset=e.target.checked;saveState();};
@@ -2528,7 +2720,6 @@ function seedDemo(){
   // Couple aktiviteleri
   const acts=[["Karting","Adventure",800,true],["Şehir Manzaralı Akşam Yemeği","Elegant",1500,true],["Birlikte Yemek Yapmak","Home",300,true],["Poligon","Adventure",600,false],["Müze Gezisi","Elegant",200,false],["Birlikte Yürüyüş","Healthy",0,false],["Gelecek Planı Konuşmak","Growth",0,false]];
   acts.forEach(a=>state.relationshipActivities.push({id:uid(),name:a[0],category:a[1],budget:a[2],planned:a[3],completed:a[3],date:a[3]?dayKey(addDays(new Date(),-Math.floor(Math.random()*10))):null,rating:a[3]?4+Math.round(Math.random()):null}));
-  state.relationshipRituals={quality:true,checkin:true};
 
   // Finans
   state.finance.snapshots.push({date:dayKey(addDays(new Date(),-30)),income:65000,fixed:22000,variable:12000,debt:0,savings:15000,investment:12000,emergency:40000,netWorth:180000});
@@ -2553,12 +2744,15 @@ function seedDemo(){
   state.weeklyPlan={0:{work:"İş 09-18",sport:"Ağırlık antrenmanı",meal:"Protein akşam",learn:"20 dk kitap"},2:{work:"İş 09-18",sport:"Antrenman",relation:"Couple aktivitesi"},5:{sport:"Poligon / motosiklet",relation:"Kaliteli aktivite"},6:{home:"Temizlik + meal prep",work:"Finans kontrolü"}};
 
   // Bugünkü check-in
-  state.dailyCheckIns.push({k:today,sleep:7,quality:7,energy:8,mood:8,goal:"Antrenman + teknik çalışma",realistic:7,note:"Odaklı gün"});
+  state.dailyCheckIns.push({k:today,bedTime:"23:30",wakeTime:"06:45",sleep:7.25,quality:7,energy:8,mood:8,goal:"Antrenman + teknik çalışma",realistic:7,note:"Odaklı gün"});
   state.settings.demoLoaded=true;
 }
 
 /* ---- Global olaylar ---- */
 function bindGlobal(){
+  // Ses motorunu ilk kullanıcı dokunuşunda aç (tarayıcı otomatik oynatma politikası)
+  const unlockAudio=()=>{ SFX.unlock(); document.removeEventListener("pointerdown",unlockAudio); document.removeEventListener("keydown",unlockAudio); };
+  document.addEventListener("pointerdown",unlockAudio); document.addEventListener("keydown",unlockAudio);
   // Görev satırları (event delegation — dashboard + quests)
   document.addEventListener("click",e=>{
     const q=e.target.closest(".quest[data-id]"); const actBtn=e.target.closest("[data-act]");
