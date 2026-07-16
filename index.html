@@ -163,7 +163,7 @@ a{color:inherit;text-decoration:none}
   background:rgba(13,17,27,.7);backdrop-filter:blur(12px);
 }
 .hamburger{display:none;width:40px;height:40px;border-radius:10px;border:1px solid var(--border);align-items:center;justify-content:center;color:var(--text)}
-.search-wrap{position:relative;flex:1;max-width:340px}
+.search-wrap{position:relative;flex:1;max-width:460px}
 .search-wrap svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--text-muted)}
 .search-wrap input{
   width:100%;padding:9px 12px 9px 36px;border-radius:10px;
@@ -554,12 +554,14 @@ html[data-motion="off"] .rw-card{opacity:1;transform:none;animation:none}
 @media(max-width:768px){
   .content{padding:16px 14px 86px;overflow-x:hidden} /* yatay taşma güvenlik ağı */
   .hamburger{display:grid}
-  .sidebar{position:fixed;left:0;top:0;bottom:0;transform:translateX(-105%);width:min(84vw,288px)!important;box-shadow:var(--shadow-lg)}
+  .sidebar{position:fixed;left:0;top:0;bottom:0;z-index:80;transform:translateX(-105%);width:min(84vw,288px)!important;box-shadow:var(--shadow-lg)}
   .app.nav-open .sidebar{transform:none}
   .app.collapsed .sidebar{width:min(84vw,288px)!important}
   .app.collapsed .nav-item .n-label,.app.collapsed .brand .b-txt{display:flex}
-  .nav-backdrop{display:none;position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.55)}
+  .nav-foot{display:none} /* "Daralt" masaüstüne özel; drawer'da işlevsiz, gizle */
+  .nav-backdrop{display:none;position:fixed;inset:0;z-index:75;background:rgba(0,0,0,.55)}
   .app.nav-open .nav-backdrop{display:block}
+  .app.nav-open .bottom-nav{display:none} /* menü açıkken alt-nav gizlensin (üst üste binmesin) */
   /* Küçük kart gridleri 2 sütun kalsın; büyük panel gridleri tek sütun */
   .g-4{grid-template-columns:repeat(2,1fr)}
   .g-2,.g-3,.g-auto,.span-2{grid-template-columns:1fr;grid-column:auto}
@@ -568,7 +570,8 @@ html[data-motion="off"] .rw-card{opacity:1;transform:none;animation:none}
   .sw-id h2{font-size:24px}
   .rank-sigil{width:74px;height:74px}
   .rank-sigil b{font-size:26px}
-  .search-wrap{max-width:none;min-width:0}
+  .top-spacer{display:none} /* boş esneme alanı arama çubuğunu kısaltıyordu */
+  .search-wrap{max-width:none;min-width:0;flex:1 1 auto}
   .top-chips,.top-date,.sys-msg{display:none}
   .topbar{gap:10px;padding:0 12px}
   .form-row,.form-row-3{grid-template-columns:1fr}
@@ -1603,7 +1606,6 @@ function renderDashboard(){
         <button class="btn" onclick="router('rewind')">${ic("rewind")} Rewind</button>
         <button class="btn" onclick="openMorningCheckIn()">${ic("moon")} Check-in</button>
         <button class="btn" onclick="openEveningReview()">${ic("edit")} Değerlendirme</button>
-        <button class="btn btn-primary" onclick="openTaskModal()">${ic("plus")} Görev</button>
       </div></div>
     ${dayBanner}
 
