@@ -621,6 +621,34 @@ html[data-motion="off"] .rw-card{opacity:1;transform:none;animation:none}
 html[data-motion="off"] *{animation:none!important}
 html[data-motion="off"] .status-window::after,html[data-motion="off"] .cel-lines{display:none}
 html[data-motion="reduced"] .status-window::after{display:none}
+
+/* ---- V1.1: Command Deck · Readiness · Creator pipeline ---- */
+.cmd-deck .deck-row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.deck-chip{flex:1;min-width:150px;display:flex;flex-direction:column;gap:2px;text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 14px;cursor:pointer;transition:.16s;color:inherit;font:inherit}
+.deck-chip:hover{border-color:var(--border-strong);transform:translateY(-1px)}
+.deck-chip .dc-k{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-2)}
+.deck-chip .dc-v{font-family:var(--font-display);font-size:15px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.deck-chip .dc-s{font-size:11.5px;color:var(--text-2)}
+.deck-chip.alert{border-color:rgba(216,182,106,.5)}
+.deck-chip.rmode{cursor:default}
+.deck-chip.rmode.green{border-color:rgba(34,197,94,.5);background:linear-gradient(160deg,rgba(20,40,28,.5),var(--surface))}
+.deck-chip.rmode.green .dc-v{color:#4ade80}
+.deck-chip.rmode.yellow{border-color:rgba(216,182,106,.5);background:linear-gradient(160deg,rgba(40,34,18,.5),var(--surface))}
+.deck-chip.rmode.yellow .dc-v{color:var(--gold)}
+.deck-chip.rmode.red{border-color:rgba(239,68,68,.45);background:linear-gradient(160deg,rgba(40,18,20,.5),var(--surface))}
+.deck-chip.rmode.red .dc-v{color:#fca5a5}
+.deck-chip.rmode.none .dc-v{color:var(--text-2)}
+.deck-nba{display:flex;align-items:center;gap:14px;cursor:pointer;border-color:rgba(109,93,252,.4)}
+.deck-nba:hover{border-color:var(--secondary)}
+.deck-nba .s-ico{width:44px;height:44px;flex-shrink:0}
+.pipe-wrap{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity}
+.pipe-col{flex:0 0 180px;background:var(--surface-2,var(--surface));border:1px solid var(--border);border-radius:14px;padding:10px;scroll-snap-align:start}
+.pipe-h{font-family:var(--font-tech,var(--font-display));font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-2);display:flex;justify-content:space-between;margin-bottom:8px}
+.pipe-h span{color:var(--gold)}
+.pipe-card{background:var(--panel,rgba(255,255,255,.02));border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-bottom:8px;cursor:pointer;transition:.14s}
+.pipe-card:hover{border-color:var(--secondary);transform:translateY(-1px)}
+.pipe-card b{font-size:12.5px;display:block}
+.pipe-empty{color:var(--text-2);font-size:12px;text-align:center;padding:8px 0;opacity:.5}
 </style>
 </head>
 <body>
@@ -767,7 +795,7 @@ function defaultState(){
       recovery:true, autoReset:true, notifications:true, theme:"dark" },
     progression:{ totalXP:0, level:1, rank:"E", streak:0, bestStreak:0,
       recoveryTokens:1, lastActiveKey:null, lastRecoveryWeek:null,
-      dailyClear:{}, xpLog:[], seenLevel:1, seenRank:"E" },
+      dailyClear:{}, xpLog:[], seenLevel:1, seenRank:"E", awarded:{} },
     stats:{}, statHistory:{},
     tasks:[], workouts:[], bodyMeasurements:[], meals:[], recipes:[], books:[],
     learningItems:[], careerSkills:[], finance:{snapshots:[],engines:[]},
@@ -776,6 +804,7 @@ function defaultState(){
     nutritionTargets:{ kcal:2600, protein:180, carb:260, fat:75, fiber:32, water:3000 },
     nutritionLog:{}, shopping:[], bossMissions:[], achievements:[],
     dailyCheckIns:[], dailyReviews:[], weeklyReviews:[], weeklyPlan:{}, roadmap:{d30:[],d90:[],y1:[]},
+    season:null, seasonHistory:[], creatorContent:[],
     notifications:[], meta:{ created:dayKey(), version:1 }
   };
 }
@@ -878,6 +907,35 @@ function addXP(amount, reason){
 }
 function removeXP(amount){ addXP(-Math.abs(amount), "geri alma"); }
 
+/* ---- IDEMPOTENT XP (V1.1) — source-key bazlı ödül defteri --------------------
+   awarded: { [sourceKey]: verilenTutar }
+   Kural: aynı sourceKey ikinci kez ödül üretemez. revokeXP KAYITLI tutarı geri
+   alır (görevin xp'si sonradan değişse bile geçmiş puan doğru kalır).
+   Örnek anahtarlar:
+     task:<id>:<gün>   daily-review:<gün>   weekly-review:<hafta>
+     boss:<id>         roadmap:<sk>         home-weekly:<hafta>:<key> */
+function awardXP(sourceKey, amount, reason){
+  const pr=state.progression; pr.awarded=pr.awarded||{};
+  if(Object.prototype.hasOwnProperty.call(pr.awarded, sourceKey)) return false; // zaten verilmiş
+  amount=Number(amount)||0;
+  pr.awarded[sourceKey]=amount;
+  addXP(amount, reason||sourceKey);
+  return true;
+}
+function revokeXP(sourceKey){
+  const pr=state.progression; pr.awarded=pr.awarded||{};
+  if(!Object.prototype.hasOwnProperty.call(pr.awarded, sourceKey)) return false; // ödül yok
+  const amt=pr.awarded[sourceKey];
+  delete pr.awarded[sourceKey];
+  if(amt) addXP(-amt, "geri alma: "+sourceKey);
+  return true;
+}
+// Prefix ile toplu geri alma (örn. bir görevin tüm günlük anahtarları)
+function revokeXPPrefix(prefix){
+  const pr=state.progression; pr.awarded=pr.awarded||{};
+  Object.keys(pr.awarded).filter(k=>k.indexOf(prefix)===0).forEach(k=>revokeXP(k));
+}
+
 /* ---- Level up / Rank up tespiti ve kutlama ---- */
 function checkAscension(){
   const pr = state.progression;
@@ -909,7 +967,10 @@ function computeStats(){
     stats.forEach(s=> base[s]=(base[s]||0)+ 2.4*w*Math.min(recentDone,8) );
   });
   // Antrenmanlar -> strength/physique/discipline
-  state.workouts.forEach(w=>{ if(new Date(w.date)>=cutoff){ base.strength+=2.6; base.physique+=2.1; base.discipline+=.7; } });
+  state.workouts.forEach(w=>{ if(new Date(w.date)>=cutoff){
+    if(w.muscle==="Cardio"||w.duration){ base.vitality+=2.4; base.physique+=1.2; base.discipline+=.7; }
+    else { base.strength+=2.6; base.physique+=2.1; base.discipline+=.7; }
+  } });
   // Kitaplar -> intelligence
   state.books.forEach(b=>{ if(b.status==="Bitti") base.intelligence+=6; else if(b.status==="Okunuyor") base.intelligence+=2; });
   // Beslenme kayıtları -> physique/vitality
@@ -1192,8 +1253,8 @@ function countUp(node, to, {dur=700, prefix="", suffix=""}={}){
    Bölüm E: Uygulama kabuğu · Sidebar · Topbar · Router
    ============================================================================ */
 const NAV=[
-  ["command","Command Center","command"],["quests","Daily Quests","quest"],["weekly","Weekly Protocol","week"],
-  ["body","Body","body"],["nutrition","Nutrition","nutrition"],["mind","Mind","mind"],["career","Career","career"],
+  ["command","Command Center","command"],["season","Current Season","target"],["quests","Daily Quests","quest"],["weekly","Weekly Protocol","week"],
+  ["body","Body","body"],["nutrition","Nutrition","nutrition"],["mind","Mind","mind"],["creator","Creator & Wealth","spark"],["career","Career","career"],
   ["wealth","Wealth","wealth"],["hobbies","Skills & Hobbies","hobby"],["relationship","İlişki & Date","relationship"],
   ["social","Social & Gentleman","social"],["home","Home System","home"],["rewind","Rewind","rewind"],["achievements","Achievements","achievement"],
   ["analytics","Analytics","analytics"],["roadmap","Roadmap","roadmap"],["settings","Settings","settings"]
@@ -1260,7 +1321,7 @@ function buildShell(){
 
 /* ---- Router ---- */
 const RENDERERS={
-  command:renderDashboard, quests:renderQuests, weekly:renderWeekly, body:renderBody,
+  command:renderDashboard, season:renderSeason, creator:renderCreator, quests:renderQuests, weekly:renderWeekly, body:renderBody,
   nutrition:renderNutrition, mind:renderMind, career:renderCareer, wealth:renderWealth,
   hobbies:renderHobbies, relationship:renderRelationship, social:renderSocial, home:renderHome,
   achievements:renderAchievements, analytics:renderAnalytics, roadmap:renderRoadmap,
@@ -1391,16 +1452,20 @@ function completeTask(id, evt){
   const t=state.tasks.find(x=>x.id===id); if(!t) return;
   if(t.completed){
     t.completed=false;
-    if(t.completedAt && dayKey(new Date(t.completedAt))===dayKey()){ removeXP(t.xp); }
-    if(t.history) t.history=t.history.filter(k=>k!==dayKey());
+    // Tamamlandığı günün anahtarını geri al (o güne kayıtlı TAM tutar geri gider)
+    const compDay = t.completedAt ? dayKey(new Date(t.completedAt)) : dayKey();
+    const revoked = revokeXP("task:"+t.id+":"+compDay);
+    // Legacy: defter öncesi tamamlanmış (anahtar yok) ama bugünse eski usul geri al
+    if(!revoked && compDay===dayKey()) removeXP(t.xp);
+    if(t.history) t.history=t.history.filter(k=>k!==compDay);
     t.completedAt=null;
     SFX.play("toggle");
   }else{
     t.completed=true; t.completedAt=new Date().toISOString();
     t.history=t.history||[]; if(!t.history.includes(dayKey())) t.history.push(dayKey());
-    addXP(t.xp,t.title);
-    if(evt&&evt.clientX) floatXP(t.xp,evt.clientX,evt.clientY);
-    notify("Görev Tamamlandı",`${t.title} · +${t.xp} XP`,"success");
+    const gained = awardXP("task:"+t.id+":"+dayKey(), t.xp, t.title);
+    if(gained && evt&&evt.clientX) floatXP(t.xp,evt.clientX,evt.clientY);
+    notify("Görev Tamamlandı",`${t.title}${gained?` · +${t.xp} XP`:""}`,"success");
     SFX.play("complete"); haptic(14);
   }
   afterTaskChange();
@@ -1501,6 +1566,7 @@ function openTaskModal(task){
       {name:"xp",label:"XP (otomatik)",type:"number",min:0,value:t.xp,half:true,help:"Boş = zorluğa göre"},
       {name:"estimate",label:"Tahmini süre (dk)",type:"number",min:0,value:t.estimate,half:true},
       {name:"tag",label:"Etiket",type:"text",value:t.tag,half:true},
+      {name:"link",label:"Otomatik tamamlama",type:"select",options:[["","— Yok —"],["workout","Antrenman kaydında"],["protein","Protein hedefinde"],["homeReset","Haftalık ev resetinde"]],value:t.link||"",half:true,help:"Bu olay olunca görev kendiliğinden tamamlanır"},
       {name:"note",label:"Not",type:"textarea",value:t.note}
     ],
     onSubmit:(v)=>{
@@ -1511,7 +1577,7 @@ function openTaskModal(task){
     }
   });
 }
-function deleteTask(id){ state.tasks=state.tasks.filter(t=>t.id!==id); afterTaskChange(); if(activeView==="quests") renderQuests(); toast("Silindi","Görev kaldırıldı","info"); }
+function deleteTask(id){ revokeXPPrefix("task:"+id+":"); state.tasks=state.tasks.filter(t=>t.id!==id); afterTaskChange(); if(activeView==="quests") renderQuests(); toast("Silindi","Görev kaldırıldı","info"); }
 
 /* ---- Görev detay kartı (göreve tıklayınca açılır) ---- */
 function openTaskDetail(id){
@@ -1677,6 +1743,7 @@ function renderDashboard(){
         <button class="btn" onclick="openEveningReview()">${ic("edit")} Değerlendirme</button>
       </div></div>
     ${dayBanner}
+    ${commandDeckHTML()}
 
     <!-- STATUS WINDOW -->
     <div class="status-window" style="margin-bottom:16px">
@@ -1828,6 +1895,8 @@ function renderBody(){
   $("#view-body").innerHTML=`
     <div class="view-head"><div><h1>Body System</h1><p>Estetik fizik · V-taper hedefi</p></div>
       <div class="vh-actions">
+        <button class="btn" onclick="quickHalisaha()">${ic("fire")} Halısaha (1 sa)</button>
+        <button class="btn" onclick="openCardioModal()">${ic("heart")} Kardiyo</button>
         <button class="btn" onclick="openWorkoutModal()">${ic("dumbbell")} Antrenman</button>
         <button class="btn btn-primary" onclick="openMeasureModal()">${ic("plus")} Ölçüm</button>
       </div></div>
@@ -1868,7 +1937,12 @@ function renderBody(){
     <div class="card">
       <div class="card-title"><h3>Antrenman Kayıtları</h3><span class="sub">${state.workouts.length} kayıt</span></div>
       ${state.workouts.length?`<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Tarih</th><th>Kas</th><th>Hareket</th><th>Set×Tekrar</th><th>Ağırlık</th><th>RIR</th><th>PR</th><th></th></tr></thead><tbody>
-        ${state.workouts.slice().sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,14).map(w=>`<tr><td>${fmtDate(w.date).split(" ").slice(0,2).join(" ")}</td><td>${esc(w.muscle)}</td><td>${esc(w.exercise)}</td><td>${w.sets}×${w.reps}</td><td class="tech">${w.weight} kg</td><td>${w.rir??"—"}</td><td>${w.pr?'<span class="chip diff-legendary">PR</span>':""}</td><td><button class="btn btn-sm btn-danger" onclick="deleteWorkout('${w.id}')">${ic("trash")}</button></td></tr>`).join("")}
+        ${state.workouts.slice().sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,14).map(w=>{
+          const cardio=w.muscle==="Cardio"||w.duration;
+          const c4=cardio?`${w.duration||"—"} dk`:`${w.sets||"—"}×${w.reps||"—"}`;
+          const c5=cardio?`<span class="sub">${esc(w.intensity||"Kardiyo")}</span>`:`<span class="tech">${w.weight!=null&&w.weight!==""?w.weight+" kg":"—"}</span>`;
+          return `<tr><td>${fmtDate(w.date).split(" ").slice(0,2).join(" ")}</td><td>${esc(w.muscle)}</td><td>${esc(w.exercise)}</td><td>${c4}</td><td>${c5}</td><td>${cardio?"—":(w.rir??"—")}</td><td>${w.pr?'<span class="chip diff-legendary">PR</span>':(cardio?'<span class="chip diff-normal">Kardiyo</span>':"")}</td><td><button class="btn btn-sm btn-danger" onclick="deleteWorkout('${w.id}')">${ic("trash")}</button></td></tr>`;
+        }).join("")}
       </tbody></table></div>`:emptyState("Antrenman kaydı yok. İlk antrenmanını ekle.","dumbbell")}
     </div>`;
 
@@ -1917,11 +1991,37 @@ function openWorkoutModal(){
       if(v.pr){ addXP(50,"PR: "+v.exercise); notify("PR!",v.exercise+" · yeni rekor","level"); toast("PR Kırıldı!",`${v.exercise} · ${v.weight} kg`,"gold"); }
       else addXP(25,"Antrenman");
       saveState(); refreshStats(); evaluateAchievements(); updateTopbar(); renderBody();
+      autoCompleteLinked("workout","Antrenman kaydı → bağlı görev tamam");
       toast("Antrenman Eklendi",v.exercise,"success");
     }
   });
 }
 function deleteWorkout(id){ state.workouts=state.workouts.filter(w=>w.id!==id); saveState(); refreshStats(); renderBody(); }
+
+/* ---- KARDİYO (süre bazlı: halısaha, koşu, bisiklet...) ---- */
+const CARDIO_TYPES=["Halısaha","Koşu","Bisiklet","Yürüyüş","Yüzme","İp Atlama","HIIT","Kürek","Eliptik","Boks Kondisyon"];
+function cardioXP(min){ return clamp(Math.round((Number(min)||0)*0.6),15,90); } // 60 dk ≈ 36 XP
+function logCardio(activity, minutes, intensity, date, note){
+  const w={ id:uid(), date:date||dayKey(), muscle:"Cardio", exercise:activity,
+    duration:Number(minutes)||0, intensity:intensity||"Orta", note:note||"", pr:false };
+  state.workouts.push(w);
+  const xp=cardioXP(w.duration); addXP(xp,"Kardiyo: "+activity);
+  saveState(); refreshStats(); evaluateAchievements(); updateTopbar(); renderBody();
+  autoCompleteLinked("workout","Kardiyo kaydı → bağlı görev tamam");
+  toast("Kardiyo Eklendi",`${activity} · ${w.duration} dk · +${xp} XP`,"success"); SFX.play("complete"); haptic(14);
+}
+// Tek dokunuş: 1 saatlik halısaha
+function quickHalisaha(){ logCardio("Halısaha",60,"Yüksek",dayKey(),""); }
+// Genel kardiyo kaydı
+function openCardioModal(){
+  formModal({ title:"Kardiyo Kaydı",
+    fields:[{name:"activity",label:"Aktivite",type:"select",options:CARDIO_TYPES,value:"Halısaha",half:true},
+      {name:"duration",label:"Süre (dk)",type:"number",value:60,required:true,half:true},
+      {name:"intensity",label:"Yoğunluk",type:"select",options:["Düşük","Orta","Yüksek"],value:"Yüksek",half:true},
+      {name:"date",label:"Tarih",type:"date",value:dayKey(),half:true},
+      {name:"note",label:"Not",type:"text"}],
+    onSubmit:(v)=>{ logCardio(v.activity, v.duration, v.intensity, v.date, v.note); } });
+}
 
 /* ============================================================================
    Bölüm I: Nutrition System · Mind System
@@ -2007,7 +2107,10 @@ function openMealModal(){
       {name:"water",label:"Su (ml)",type:"number",half:true},{name:"fiber",label:"Lif (g)",type:"number",half:true}],
     onSubmit:(v)=>{ const log=todayNutri(); log.items.push(v);
       ["kcal","protein","carb","fat","fiber","water"].forEach(k=>log[k]=(log[k]||0)+(Number(v[k])||0));
-      addXP(10,"Beslenme kaydı"); saveState(); refreshStats(); updateTopbar(); renderNutrition(); toast("Öğün Eklendi",v.name,"success"); }
+      addXP(10,"Beslenme kaydı"); saveState(); refreshStats(); updateTopbar();
+      const pt=(state.nutritionTargets&&state.nutritionTargets.protein)||180;
+      if((log.protein||0)>=pt) autoCompleteLinked("protein","Protein hedefi karşılandı → bağlı görev tamam");
+      renderNutrition(); toast("Öğün Eklendi",v.name,"success"); }
   });
 }
 function removeMeal(i){ const log=todayNutri(); const it=log.items[i]; if(!it)return; ["kcal","protein","carb","fat","fiber","water"].forEach(k=>log[k]=Math.max(0,(log[k]||0)-(Number(it[k])||0))); log.items.splice(i,1); saveState(); renderNutrition(); }
@@ -2321,7 +2424,12 @@ function renderHome(){
       ${state.homeTasks.length?state.homeTasks.map(t=>`<div class="chk ${t.done?"on":""}"><div class="box" onclick="toggleHomeTask('${t.id}')" style="cursor:pointer">${ic("check")}</div><span onclick="toggleHomeTask('${t.id}')" style="cursor:pointer">${esc(t.title)}${t.category?` · ${esc(t.category)}`:""}</span><button class="btn btn-sm btn-danger" onclick="deleteHomeTask('${t.id}')">${ic("trash")}</button></div>`).join(""):`<p class="sub">Eksik ev eşyası, tamirat veya bakım görevi ekle.</p>`}</div>`;
 }
 function toggleHomeDaily(k){ const d=dayKey(); state.homeDaily[d]=state.homeDaily[d]||{}; state.homeDaily[d][k]=!state.homeDaily[d][k]; saveState(); refreshStats(); renderHome(); }
-function toggleHomeWeekly(k){ const w=dayKey(weekStart()); state.homeWeekly[w]=state.homeWeekly[w]||{}; state.homeWeekly[w][k]=!state.homeWeekly[w][k]; if(state.homeWeekly[w][k])addXP(15,"Ev reseti"); saveState(); refreshStats(); updateTopbar(); renderHome(); }
+function toggleHomeWeekly(k){ const w=dayKey(weekStart()); state.homeWeekly[w]=state.homeWeekly[w]||{}; state.homeWeekly[w][k]=!state.homeWeekly[w][k];
+  if(state.homeWeekly[w][k]) awardXP("home-weekly:"+w+":"+k,15,"Ev reseti"); else revokeXP("home-weekly:"+w+":"+k);
+  // Haftalık reset tamamlanınca (tüm maddeler) bağlı haftalık görevi otomatik tamamla
+  const wk=state.homeWeekly[w]||{}; const allDone=HOME_WEEKLY.every(([kk])=>wk[kk]);
+  if(allDone) autoCompleteLinked("homeReset","Haftalık ev reseti tamam");
+  saveState(); refreshStats(); updateTopbar(); renderHome(); }
 function openHomeTaskModal(){ formModal({ title:"Ev Görevi", fields:[{name:"title",label:"Görev",type:"text",required:true},{name:"category",label:"Alan",type:"select",options:["Mutfak","Banyo","Yatak odası","Salon","Çalışma","Dolap","Alışveriş","Bakım/Tamirat","Fatura"]}],
   onSubmit:(v)=>{ state.homeTasks.push({id:uid(),done:false,...v}); saveState(); renderHome(); toast("Eklendi",v.title,"success"); } }); }
 function toggleHomeTask(id){ const t=state.homeTasks.find(x=>x.id===id); if(t){ t.done=!t.done; saveState(); renderHome(); } }
@@ -2371,8 +2479,8 @@ function openBossModal(boss){
     }
     saveState(); refreshStats(); renderBoss(); } }); }
 function toggleSubtask(id,i){ const b=state.bossMissions.find(x=>x.id===id); if(b&&b.subtasks[i]){ b.subtasks[i].done=!b.subtasks[i].done; if(bossProgress(b)>=100&&b.status!=="Tamamlandı"){completeBoss(id);return;} saveState(); if(activeView==="boss")renderBoss(); else renderDashboard(); } }
-function completeBoss(id){ const b=state.bossMissions.find(x=>x.id===id); if(!b)return; b.status="Tamamlandı"; b.progress=100; (b.subtasks||[]).forEach(s=>s.done=true); addXP(250,"Boss: "+b.title); notify("Boss Tamamlandı",b.title,"level"); saveState(); refreshStats(); evaluateAchievements(); updateTopbar(); showBossComplete(b); if(activeView==="boss")renderBoss(); }
-function deleteBoss(id){ state.bossMissions=state.bossMissions.filter(b=>b.id!==id); saveState(); renderBoss(); }
+function completeBoss(id){ const b=state.bossMissions.find(x=>x.id===id); if(!b)return; if(b.status==="Tamamlandı")return; b.status="Tamamlandı"; b.progress=100; (b.subtasks||[]).forEach(s=>s.done=true); awardXP("boss:"+id,250,"Boss: "+b.title); notify("Boss Tamamlandı",b.title,"level"); saveState(); refreshStats(); evaluateAchievements(); updateTopbar(); showBossComplete(b); if(activeView==="boss")renderBoss(); }
+function deleteBoss(id){ revokeXP("boss:"+id); state.bossMissions=state.bossMissions.filter(b=>b.id!==id); saveState(); refreshStats(); updateTopbar(); renderBoss(); }
 
 /* ---- ROADMAP ---- */
 const ROADMAP_SCALES=[["d30","30 Gün"],["d90","90 Gün"],["y1","1 Yıl"]];
@@ -2390,8 +2498,10 @@ function renderRoadmap(){
 }
 function addRoadmapItem(key){ formModal({ title:"Milestone Ekle", fields:[{name:"text",label:"Milestone",type:"text",required:true}],
   onSubmit:(v)=>{ state.roadmap[key]=state.roadmap[key]||[]; state.roadmap[key].push({text:v.text,done:false}); saveState(); renderRoadmap(); } }); }
-function toggleRoadmap(key,i){ const it=state.roadmap[key][i]; it.done=!it.done; if(it.done)addXP(50,"Milestone"); saveState(); refreshStats(); updateTopbar(); renderRoadmap(); }
-function deleteRoadmap(key,i){ state.roadmap[key].splice(i,1); saveState(); renderRoadmap(); }
+function toggleRoadmap(key,i){ const it=state.roadmap[key][i]; if(!it)return; if(!it.sk)it.sk=uid(); it.done=!it.done;
+  if(it.done) awardXP("roadmap:"+it.sk,50,"Milestone"); else revokeXP("roadmap:"+it.sk);
+  saveState(); refreshStats(); updateTopbar(); renderRoadmap(); }
+function deleteRoadmap(key,i){ const it=state.roadmap[key][i]; if(it&&it.sk)revokeXP("roadmap:"+it.sk); state.roadmap[key].splice(i,1); saveState(); refreshStats(); updateTopbar(); renderRoadmap(); }
 function loadDefaultRoadmap(){
   state.roadmap={ d30:["Ev düzeninin kurulması","Günlük rutinlerin oturtulması","Spor sürekliliği","5 temel tarif öğrenmek","Kitap okuma sistemini başlatmak","Couple activity takvimi"].map(t=>({text:t,done:false})),
     d90:["Belirgin fiziksel gelişim","10-12 tarif öğrenmek","En az 3 yeni hobi deneyimi","4-6 kitap bitirmek","Finansal sistemin oturması","İkinci gelir motoru temeli"].map(t=>({text:t,done:false})),
@@ -2563,7 +2673,9 @@ function openEveningReview(){
       {name:"best",label:"Günün en iyi kararı",type:"text"},{name:"mistake",label:"Günün en büyük hatası",type:"text"},
       {name:"learned",label:"Bugün ne öğrendim?",type:"text"},{name:"tomorrow",label:"Yarın neyi farklı yapacağım?",type:"text"},
       {name:"score",label:"Gün puanı (1-10)",type:"range",min:1,max:10,value:7},{name:"gratitude",label:"Şükür / olumlu not",type:"text"}],
-    onSubmit:(v)=>{ v.k=dayKey(); state.dailyReviews=state.dailyReviews.filter(c=>c.k!==dayKey()); state.dailyReviews.push(v); addXP(15,"Gün değerlendirme"); saveState(); refreshStats(); updateTopbar(); toast("Değerlendirme Kaydedildi","+15 XP","success"); } });
+    onSubmit:(v)=>{ v.k=dayKey(); state.dailyReviews=state.dailyReviews.filter(c=>c.k!==dayKey()); state.dailyReviews.push(v);
+      const gained=awardXP("daily-review:"+dayKey(),15,"Gün değerlendirme"); saveState(); refreshStats(); updateTopbar(); if(activeView==="command")renderDashboard();
+      toast("Değerlendirme Kaydedildi", gained?"+15 XP":"Güncellendi (bugün XP zaten alındı)","success"); } });
 }
 function openWeeklyReview(){
   formModal({ title:"Haftalık Review", size:"lg",
@@ -2571,8 +2683,9 @@ function openWeeklyReview(){
       {name:"procrastinated",label:"Sürekli ertelenen görevler",type:"text"},{name:"bestHabit",label:"En çok katkı sağlayan alışkanlık",type:"text"},
       {name:"energy",label:"Fiziksel enerji nasıldı?",type:"text"},{name:"nextGoals",label:"Gelecek haftanın 3 ana hedefi",type:"textarea"},
       {name:"stop",label:"Neyi bırakmalıyım?",type:"text"},{name:"start",label:"Neye başlamalıyım?",type:"text"}],
-    onSubmit:(v)=>{ v.week=dayKey(weekStart()); state.weeklyReviews.push(v); addXP(50,"Haftalık review"); saveState(); refreshStats(); updateTopbar();
-      toast("Haftalık Review",`Kazanılan +50 XP · En iyi stat: ${CONFIG.STAT_DEFS.map(([k,n])=>({n,v:state.stats[k]})).sort((a,b)=>b.v-a.v)[0].n}`,"gold"); } });
+    onSubmit:(v)=>{ v.week=dayKey(weekStart()); state.weeklyReviews=state.weeklyReviews.filter(r=>r.week!==v.week); state.weeklyReviews.push(v);
+      const gained=awardXP("weekly-review:"+v.week,50,"Haftalık review"); saveState(); refreshStats(); updateTopbar();
+      toast("Haftalık Review",`${gained?"Kazanılan +50 XP":"Güncellendi (bu hafta XP zaten alındı)"} · En iyi stat: ${CONFIG.STAT_DEFS.map(([k,n])=>({n,v:state.stats[k]})).sort((a,b)=>b.v-a.v)[0].n}`,"gold"); } });
 }
 
 /* ---- KUTLAMA MODALLARI ---- */
@@ -2835,10 +2948,313 @@ function seedDemo(){
 }
 
 /* ---- Global olaylar ---- */
+/* ============================================================================
+   Bölüm V1.1: Readiness · Minimum Protocol · Auto-complete · Season · Creator
+   ============================================================================ */
+
+/* ---- OTOMATİK TAMAMLAMA: tek davranış tek kayıt --------------------------
+   Görev "link" alanı ile etiketlenir. İlgili olay olunca (workout/protein/
+   homeReset) bugün planlı ve tamamlanmamış bağlı görevler kendiliğinden
+   tamamlanır. XP idempotenttir (aynı olay iki kez puan üretmez). */
+function autoCompleteLinked(linkType, note){
+  const today=dayKey(); let n=0;
+  state.tasks.forEach(t=>{
+    const scheduledToday = (t.type==="daily"||t.type==="habit"||t.due===today);
+    if(t.link===linkType && !t.completed && scheduledToday){
+      t.completed=true; t.completedAt=new Date().toISOString();
+      t.history=t.history||[]; if(!t.history.includes(today)) t.history.push(today);
+      awardXP("task:"+t.id+":"+today, t.xp, t.title); n++;
+    }
+  });
+  if(n){ afterTaskChange(); toast("Otomatik Tamam", note||(n+" görev bağlantıyla tamamlandı"), "success"); }
+  return n;
+}
+
+/* ---- READINESS MODE: sabah check-in enerjisinden günlük yük ---- */
+function readinessMode(){
+  const ci=getTodayCheckIn();
+  if(!ci || ci.energy==null) return {mode:"none",energy:null,label:"Check-in bekliyor",quests:3,color:"secondary",desc:"Günü ölçmek için sabah check-in yap."};
+  const e=Number(ci.energy)||0;
+  if(e>=7) return {mode:"green",energy:e,label:"GREEN DAY",quests:3,color:"success",desc:"3 main quest · tam antrenman · 1 growth task"};
+  if(e>=4) return {mode:"yellow",energy:e,label:"YELLOW DAY",quests:2,color:"warning",desc:"2 main quest · kısa antrenman / mobility · maintenance"};
+  return {mode:"red",energy:e,label:"RED DAY",quests:1,color:"secondary",desc:"Minimum Protocol · recovery · streak'i koruyan temel davranışlar",minimal:true};
+}
+
+/* ---- MINIMUM PROTOCOL: düşük enerji günü tabanı ---- */
+const MINIMUM_PROTOCOL=[["protein","Minimum protein hedefi"],["move","10 dk hareket / mobilite"],["home","10 dk ev reset"],["partner","Partnerle kaliteli iletişim"],["sleep","Uyku hazırlığı"]];
+function minProtocolState(){ const k=dayKey(); state.minProtocol=state.minProtocol||{}; state.minProtocol[k]=state.minProtocol[k]||{}; return state.minProtocol[k]; }
+function toggleMinProtocol(k){ const m=minProtocolState(); m[k]=!m[k]; saveState(); if(activeView==="command")renderDashboard(); }
+function minProtocolPct(){ const m=minProtocolState(); return Math.round(MINIMUM_PROTOCOL.filter(([kk])=>m[kk]).length/MINIMUM_PROTOCOL.length*100); }
+
+/* ---- MAIN QUESTS: bugünün en fazla 3 ana görevi (yüksek öncelik önce) ---- */
+function mainQuests(){ const tq=todayQuests(); const high=tq.filter(t=>t.priority==="high"); const rest=tq.filter(t=>t.priority!=="high"); return high.concat(rest).slice(0,3); }
+
+/* ---- NEXT BEST ACTION: tek bir "şimdi yapılacak" ---- */
+function nextBestAction(){
+  const r=readinessMode();
+  if(!getTodayCheckIn()) return {title:"Sabah check-in yap",sub:"Günü kalibre et",action:"openMorningCheckIn()"};
+  if(r.mode==="red" && minProtocolPct()<100) return {title:"Minimum Protokolü tamamla",sub:"Bugün taban bu",action:"router('command')"};
+  const mq=mainQuests().filter(t=>!t.completed);
+  if(mq.length) return {title:mq[0].title,sub:"Günün ilk main quest'i",action:"router('quests')"};
+  const cre=nextCreatorAction();
+  if(cre) return {title:cre.text,sub:"İkinci gelir motoru",action:"router('creator')"};
+  if(now().getHours()>=18 && !state.dailyReviews.some(x=>x.k===dayKey())) return {title:"Günü değerlendir",sub:"Shutdown",action:"openEveningReview()"};
+  return {title:"Sistem stabil — protokolü sürdür",sub:"",action:"router('command')"};
+}
+
+/* ============================ CURRENT SEASON ============================== */
+const SEASON_TEMPLATES={
+  foundation:{ name:"SEASON 01 — FOUNDATION", days:30, primary:"Yeni hayat sistemini kur",
+    objectives:["Yeni ev düzenini kur","Haftalık spor sistemini oturt","5 protein odaklı tarif öğren","Uyku ve shutdown rutinini kur","Couple activity takvimi oluştur"],
+    weeklyFocus:"Sistem kurulumu — az ama her gün", risks:"Fazla cephe açmak, mükemmeliyetçilik" },
+  physique:{ name:"SEASON 02 — PHYSIQUE ASCENSION", days:90, primary:"Estetik, kaslı, düşük yağlı V-taper'a ilerle",
+    objectives:["Kilo/ölçüm hedefine ilerle","Antrenman adherence %80+","Progressive overload uygula","Protein & kalori adherence","Recovery ve uyku"],
+    weeklyFocus:"Antrenman + protein tutarlılığı", risks:"Tutarsız hafta, düşük protein" },
+  engine:{ name:"SEASON 03 — SECOND ENGINE", days:90, primary:"İkinci gelir motorunu kur",
+    objectives:["İçerik üretim pipeline'ı kur","Haftalık fikir / script / çekim / yayın","Analytics review","Düzenli output"],
+    weeklyFocus:"Haftada 2 yayın", risks:"Planlama dopamini, yayın ertelemesi" }
+};
+function seasonDayInfo(s){ if(!s||!s.startKey)return{elapsed:0,total:s?s.days:0,remaining:s?s.days:0,pct:0};
+  const start=fromKey(s.startKey), total=s.days||30;
+  const elapsed=clamp(daysBetween(start,new Date()),0,total);
+  return { elapsed, total, remaining:Math.max(0,total-elapsed), pct:Math.round(elapsed/total*100) };
+}
+function seasonPhase(s){ const d=seasonDayInfo(s); const p=d.pct; return p<34?"Kurulum":p<67?"İvme":p<100?"Kapanış":"Tamam"; }
+function seasonObjectivePct(s){ if(!s||!s.objectives||!s.objectives.length)return 0; return Math.round(s.objectives.filter(o=>o.done).length/s.objectives.length*100); }
+function renderSeason(){
+  const s=state.season;
+  const hist=(state.seasonHistory||[]);
+  if(!s){
+    $("#view-season").innerHTML=`
+    <div class="view-head"><div><h1>Current Season</h1><p>Tek ana oyun. 12 haftalık odak yerine dönem odağı.</p></div></div>
+    <div class="card" style="margin-bottom:16px"><div class="card-title"><h3>Aktif sezon yok</h3></div>
+      <p class="sub" style="margin-bottom:14px">Bir template seç ya da boş sezon oluştur. Aynı anda yalnızca <b>1 aktif sezon</b> tutulur.</p>
+      <div class="grid g-3">
+        ${Object.entries(SEASON_TEMPLATES).map(([k,t])=>`<div class="card" style="border-color:var(--border-strong)">
+          <b style="font-family:var(--font-display)">${esc(t.name)}</b>
+          <div class="sub" style="margin:6px 0">${t.days} gün · ${esc(t.primary)}</div>
+          <ul class="sub" style="margin:0 0 12px 16px">${t.objectives.map(o=>`<li>${esc(o)}</li>`).join("")}</ul>
+          <button class="btn btn-primary btn-sm btn-block" data-action="season-tpl" data-tpl="${k}">${ic("target")} Başlat</button>
+        </div>`).join("")}
+      </div>
+      <button class="btn btn-block" style="margin-top:14px" data-action="season-new">${ic("plus")} Boş sezon oluştur</button>
+    </div>
+    ${hist.length?`<div class="card"><div class="card-title"><h3>Sezon Geçmişi</h3></div>${hist.slice().reverse().map(h=>`<div class="kv"><span class="k">${esc(h.name)}</span><span class="v">${esc(h.startKey||"")} · ${seasonObjectivePct(h)}%</span></div>`).join("")}</div>`:""}`;
+    return;
+  }
+  const di=seasonDayInfo(s), objPct=seasonObjectivePct(s);
+  const bosses=state.bossMissions.filter(b=>b.status!=="Tamamlandı").slice(0,3);
+  $("#view-season").innerHTML=`
+    <div class="view-head"><div><h1>${esc(s.name)}</h1><p>${seasonPhase(s)} · Gün ${di.elapsed}/${di.total} · kalan ${di.remaining} gün</p></div>
+      <div class="vh-actions"><button class="btn" data-action="season-edit">${ic("edit")} Düzenle</button><button class="btn btn-primary" data-action="season-complete">${ic("check")} Sezonu Bitir</button></div></div>
+
+    <div class="status-window" style="margin-bottom:16px">
+      <div class="sw-top"><div class="rank-sigil"><b>${objPct}%</b><span>Hedef</span></div>
+        <div class="sw-id"><h2>${esc(s.primary||"Primary Objective")}</h2>
+          <div class="rank-line">${seasonPhase(s).toUpperCase()} · ${di.remaining} GÜN KALDI</div>
+          <div class="lv-line">Zaman ilerleme %${di.pct} · Hedef ilerleme %${objPct}</div></div></div>
+      <div class="xp-track"><div class="lbl"><span>Hedef ilerlemesi</span><b>${s.objectives.filter(o=>o.done).length}/${s.objectives.length}</b></div>
+        <div class="pbar gold"><span style="width:${objPct}%"></span></div></div>
+    </div>
+
+    <div class="grid g-3" style="margin-bottom:16px">
+      <div class="card span-2"><div class="card-title"><h3>Sezon Hedefleri</h3><span class="sub">tıkla = tamam</span></div>
+        <div class="checks">${s.objectives.map((o,i)=>`<div class="chk ${o.done?"on":""}" data-action="season-obj" data-i="${i}" role="button" tabindex="0" style="cursor:pointer"><div class="box">${ic("check")}</div><span>${esc(o.text)}</span></div>`).join("")}</div>
+      </div>
+      <div>
+        <div class="card" style="margin-bottom:16px"><div class="card-title"><h3>Haftalık Odak</h3></div><p class="sub">${esc(s.weeklyFocus||"—")}</p></div>
+        <div class="card"><div class="card-title"><h3>Riskler</h3></div><p class="sub">${esc(s.risks||"—")}</p></div>
+      </div>
+    </div>
+
+    <div class="card"><div class="card-title"><h3>Aktif Boss Missions</h3><span class="sub">${bosses.length}/3</span><button class="btn btn-sm" onclick="router('boss')">Yönet</button></div>
+      ${bosses.length?bosses.map(b=>`<div class="kv"><span class="k">${esc(b.title)}</span><span class="v">${bossProgress(b)}%</span></div>`).join(""):`<p class="sub">Bu sezon için en fazla 3 Boss Mission tanımla.</p>`}
+    </div>`;
+}
+function createSeasonFromTemplate(key){
+  const t=SEASON_TEMPLATES[key]; if(!t)return;
+  if(state.season && !confirm("Aktif bir sezon var. Yeni sezon başlatınca mevcut sezon geçmişe taşınır. Devam?"))return;
+  archiveActiveSeason();
+  state.season={ id:uid(), name:t.name, template:key, primary:t.primary,
+    objectives:t.objectives.map(o=>({text:o,done:false})), weeklyFocus:t.weeklyFocus, risks:t.risks,
+    days:t.days, startKey:dayKey(), status:"active", createdAt:Date.now() };
+  saveState(); toast("Sezon Başladı",t.name,"gold"); renderSeason(); updateTopbar();
+}
+function archiveActiveSeason(){ if(state.season){ state.seasonHistory=state.seasonHistory||[]; state.season.status="archived"; state.season.endKey=dayKey(); state.seasonHistory.push(state.season); state.season=null; } }
+function openSeasonModal(existing){
+  const s=existing||state.season||{};
+  formModal({ title: s.id?"Sezonu Düzenle":"Yeni Sezon", size:"lg",
+    fields:[{name:"name",label:"Sezon adı",type:"text",required:true,value:s.name||"SEASON — "},
+      {name:"primary",label:"Primary objective",type:"text",required:true,value:s.primary||""},
+      {name:"days",label:"Süre (gün)",type:"number",value:s.days||30,half:true},
+      {name:"weeklyFocus",label:"Haftalık odak",type:"text",value:s.weeklyFocus||"",half:true},
+      {name:"objectives",label:"Hedefler (her satır bir hedef)",type:"textarea",value:(s.objectives||[]).map(o=>o.text||o).join("\n")},
+      {name:"risks",label:"Riskler",type:"text",value:s.risks||""}],
+    onSubmit:(v)=>{
+      const objs=String(v.objectives||"").split("\n").map(x=>x.trim()).filter(Boolean);
+      const existingDone={}; (s.objectives||[]).forEach(o=>{ if(o.text) existingDone[o.text]=o.done; });
+      const objectives=objs.map(text=>({text,done:!!existingDone[text]}));
+      if(state.season && state.season.id===s.id){
+        Object.assign(state.season,{name:v.name,primary:v.primary,days:Number(v.days)||30,weeklyFocus:v.weeklyFocus,risks:v.risks,objectives});
+      }else{
+        archiveActiveSeason();
+        state.season={ id:uid(),name:v.name,template:"custom",primary:v.primary,objectives,weeklyFocus:v.weeklyFocus,risks:v.risks,days:Number(v.days)||30,startKey:dayKey(),status:"active",createdAt:Date.now() };
+      }
+      saveState(); toast("Kaydedildi",v.name,"success"); renderSeason(); updateTopbar();
+    } });
+}
+function toggleSeasonObjective(i){ const s=state.season; if(!s||!s.objectives[i])return; s.objectives[i].done=!s.objectives[i].done; saveState(); renderSeason(); updateTopbar(); }
+function completeSeasonNow(){ if(!state.season)return; confirmModal("Sezonu Bitir","Bu sezon geçmişe taşınacak ve arşivlenecek. Emin misin?",()=>{ archiveActiveSeason(); saveState(); toast("Sezon Tamamlandı","Yeni sezon başlatabilirsin","gold"); renderSeason(); updateTopbar(); }); }
+
+/* ============================ CREATOR PIPELINE =========================== */
+const CREATOR_STAGES=["Idea","Selected","Script","Shoot","Edit","Scheduled","Published","Reviewed"];
+const CREATOR_PLATFORMS=["YouTube","Instagram","TikTok","X","LinkedIn","Blog"];
+function nextCreatorAction(){
+  const items=(state.creatorContent||[]).filter(c=>c.status!=="Reviewed");
+  if(!items.length)return null;
+  const order=(s)=>CREATOR_STAGES.indexOf(s);
+  items.sort((a,b)=>order(a.status)-order(b.status));
+  const it=items[0]; const idx=order(it.status);
+  const nextStage=CREATOR_STAGES[Math.min(idx+1,CREATOR_STAGES.length-1)];
+  return { item:it, text:`"${it.title}" → ${nextStage}` };
+}
+function renderCreator(){
+  const items=state.creatorContent||[];
+  const byStage=CREATOR_STAGES.map(st=>({st,list:items.filter(c=>c.status===st)}));
+  const published=items.filter(c=>c.status==="Published"||c.status==="Reviewed").length;
+  const na=nextCreatorAction();
+  $("#view-creator").innerHTML=`
+    <div class="view-head"><div><h1>Creator & Wealth</h1><p>İkinci gelir motoru · içerik pipeline'ı</p></div>
+      <div class="vh-actions"><button class="btn btn-primary" data-action="creator-new">${ic("plus")} İçerik</button></div></div>
+
+    <div class="grid g-3" style="margin-bottom:16px">
+      <div class="card"><div class="card-title"><h3>Bu Haftaki Protokol</h3></div>
+        <div class="kv"><span class="k">Fikir (10)</span><span class="v">${items.filter(c=>weekMatch(c.createdAt)).length}</span></div>
+        <div class="kv"><span class="k">Yayınlanan</span><span class="v g">${published}</span></div>
+        <div class="kv"><span class="k">Pipeline'da</span><span class="v">${items.filter(c=>c.status!=="Reviewed").length}</span></div>
+      </div>
+      <div class="card span-2"><div class="card-title"><h3>Sıradaki Aksiyon</h3></div>
+        ${na?`<b style="font-family:var(--font-display)">${esc(na.text)}</b><div class="sub" style="margin-top:6px">Platform: ${esc(na.item.platform||"—")} · ${esc(na.item.series||"seri yok")}</div><button class="btn btn-primary btn-sm" style="margin-top:12px" data-action="creator-advance" data-id="${na.item.id}">${ic("spark")} Bir aşama ilerlet</button>`:`<p class="sub">Pipeline boş. İlk içeriği ekle: fikir → script → çekim → yayın.</p>`}
+      </div>
+    </div>
+
+    <div class="pipe-wrap" style="margin-bottom:16px">
+      ${byStage.map(col=>`<div class="pipe-col">
+        <div class="pipe-h">${col.st} <span>${col.list.length}</span></div>
+        ${col.list.map(c=>`<div class="pipe-card" data-action="creator-open" data-id="${c.id}" role="button" tabindex="0">
+          <b>${esc(c.title)}</b><div class="sub">${esc(c.platform||"")}${c.series?" · "+esc(c.series):""}</div>
+          ${c.status==="Published"||c.status==="Reviewed"?`<div class="sub">👁 ${nf(Number(c.views)||0)}</div>`:""}
+        </div>`).join("")||`<div class="pipe-empty">—</div>`}
+      </div>`).join("")}
+    </div>
+
+    <div class="card"><div class="card-title"><h3>Tüm İçerikler</h3><span class="sub">${items.length}</span></div>
+      ${items.length?items.slice().reverse().map(c=>`<div class="chk" style="align-items:center">
+        <span style="flex:1"><b>${esc(c.title)}</b> <span class="chip">${esc(c.status)}</span> <span class="sub">${esc(c.platform||"")}</span></span>
+        <button class="btn btn-sm" data-action="creator-advance" data-id="${c.id}">${ic("spark")}</button>
+        <button class="btn btn-sm" data-action="creator-open" data-id="${c.id}">${ic("edit")}</button>
+        <button class="btn btn-sm btn-danger" data-action="creator-del" data-id="${c.id}">${ic("trash")}</button>
+      </div>`).join(""):`<p class="sub">Henüz içerik yok.</p>`}</div>`;
+}
+function openCreatorModal(existing){
+  const c=existing||{};
+  formModal({ title:c.id?"İçeriği Düzenle":"Yeni İçerik", size:"lg",
+    fields:[{name:"title",label:"Başlık",type:"text",required:true,value:c.title},
+      {name:"platform",label:"Platform",type:"select",options:CREATOR_PLATFORMS,value:c.platform||"YouTube",half:true},
+      {name:"series",label:"İçerik serisi",type:"text",value:c.series,half:true},
+      {name:"topic",label:"Konu",type:"text",value:c.topic,half:true},
+      {name:"format",label:"Format",type:"text",value:c.format,half:true,placeholder:"Short / Long / Reel..."},
+      {name:"hook",label:"Hook",type:"text",value:c.hook},
+      {name:"status",label:"Aşama",type:"select",options:CREATOR_STAGES,value:c.status||"Idea",half:true},
+      {name:"shootDate",label:"Çekim tarihi",type:"date",value:c.shootDate,half:true},
+      {name:"publishDate",label:"Yayın tarihi",type:"date",value:c.publishDate,half:true},
+      {name:"url",label:"Yayın linki",type:"text",value:c.url,half:true},
+      {name:"views",label:"Görüntülenme",type:"number",value:c.views,half:true},
+      {name:"retention",label:"Retention (%)",type:"number",value:c.retention,half:true},
+      {name:"saves",label:"Kaydetme",type:"number",value:c.saves,half:true},
+      {name:"comments",label:"Yorum",type:"number",value:c.comments,half:true},
+      {name:"lesson",label:"Öğrenilen ders",type:"textarea",value:c.lesson}],
+    onSubmit:(v)=>{
+      if(c.id){ Object.assign(c,v); if(c.status==="Published") awardXP("creator:"+c.id+":published",50,"İçerik yayını"); toast("Güncellendi",v.title,"success"); }
+      else{ const nc={id:uid(),createdAt:Date.now(),...v}; state.creatorContent.push(nc); if(nc.status==="Published")awardXP("creator:"+nc.id+":published",50,"İçerik yayını"); toast("İçerik Eklendi",v.title,"success"); }
+      saveState(); refreshStats(); updateTopbar(); renderCreator();
+    } });
+}
+function advanceCreator(id){ const c=state.creatorContent.find(x=>x.id===id); if(!c)return; const idx=CREATOR_STAGES.indexOf(c.status); if(idx<CREATOR_STAGES.length-1){ c.status=CREATOR_STAGES[idx+1]; if(c.status==="Published")awardXP("creator:"+c.id+":published",50,"İçerik yayını"); saveState(); refreshStats(); updateTopbar(); toast("İlerledi",`${c.title} → ${c.status}`,"success"); if(activeView==="creator")renderCreator(); else if(activeView==="command")renderDashboard(); } }
+function deleteCreator(id){ revokeXP("creator:"+id+":published"); state.creatorContent=state.creatorContent.filter(c=>c.id!==id); saveState(); refreshStats(); updateTopbar(); renderCreator(); toast("Silindi","İçerik kaldırıldı","info"); }
+function weekMatch(ts){ if(!ts)return false; return dayKey(weekStart(new Date(ts)))===dayKey(weekStart()); }
+
+/* ---- COMMAND DECK: dashboard tepesi — "şimdi ne yapmalıyım?" ---- */
+function commandDeckHTML(){
+  const r=readinessMode(), s=state.season, mq=mainQuests(), nba=nextBestAction();
+  const mp=minProtocolState(), mpPct=minProtocolPct();
+  const activeBoss=state.bossMissions.filter(b=>b.status!=="Tamamlandı")[0];
+  const cre=nextCreatorAction();
+  const di=s?seasonDayInfo(s):null;
+  const seasonChip = s
+    ? `<button class="deck-chip" onclick="router('season')"><span class="dc-k">Season</span><span class="dc-v">${esc(s.name.replace(/^SEASON \d+ — /,""))}</span><span class="dc-s">Gün ${di.elapsed}/${di.total} · ${seasonPhase(s)}</span></button>`
+    : `<button class="deck-chip alert" onclick="router('season')"><span class="dc-k">Season</span><span class="dc-v">Sezon yok</span><span class="dc-s">Bir sezon başlat →</span></button>`;
+  const rmodeChip = `<div class="deck-chip rmode ${r.mode}"><span class="dc-k">Readiness</span><span class="dc-v">${r.label}</span><span class="dc-s">${r.energy!=null?"Enerji "+r.energy+"/10":"Check-in yok"}</span></div>`;
+  const bossChip = activeBoss
+    ? `<button class="deck-chip" onclick="router('boss')"><span class="dc-k">Boss</span><span class="dc-v">${esc(activeBoss.title)}</span><span class="dc-s">${bossProgress(activeBoss)}%</span></button>`
+    : `<button class="deck-chip" onclick="router('boss')"><span class="dc-k">Boss</span><span class="dc-v">Aktif boss yok</span><span class="dc-s">Ekle →</span></button>`;
+
+  const questLimit = r.quests;
+  const mqHTML = mq.length
+    ? mq.slice(0,Math.max(1,questLimit||3)).map(questRow).join("")
+    : `<p class="sub">Bugün için main quest yok. <a style="color:var(--secondary);cursor:pointer" onclick="openTaskModal()">Ekle</a></p>`;
+
+  const minProtoHTML = MINIMUM_PROTOCOL.map(([k,l])=>`<div class="chk ${mp[k]?"on":""}" data-action="minproto" data-k="${k}" role="button" tabindex="0" style="cursor:pointer"><div class="box">${ic("check")}</div><span>${l}</span></div>`).join("");
+
+  return `
+  <div class="cmd-deck" style="margin-bottom:16px">
+    <div class="deck-row">${seasonChip}${rmodeChip}${bossChip}</div>
+
+    <div class="deck-nba card" onclick="${nba.action}">
+      <div class="s-ico">${ic("target")}</div>
+      <div style="flex:1;min-width:0"><span class="sub">Sıradaki en iyi hamle</span><b style="display:block;font-family:var(--font-display);font-size:16px">${esc(nba.title)}</b>${nba.sub?`<span class="sub">${esc(nba.sub)}</span>`:""}</div>
+      <button class="btn btn-primary" onclick="event.stopPropagation();${nba.action}">Başla</button>
+    </div>
+
+    <div class="grid g-3" style="margin-top:14px">
+      <div class="card span-2">
+        <div class="card-title"><h3>Bugünün Main Quest'leri</h3><span class="sub">${r.mode!=="none"?"maks "+ (questLimit||3):"maks 3"}</span><button class="btn btn-sm" onclick="openTaskModal()">${ic("plus")}</button></div>
+        ${mqHTML}
+        ${r.minimal?`<p class="sub" style="margin-top:8px;color:var(--warning)">RED DAY: Bugün hedef streak'i korumak. Fazlasını zorlama.</p>`:""}
+        ${cre?`<div class="kv" style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px"><span class="k">Creator sırada</span><span class="v"><a style="color:var(--secondary);cursor:pointer" onclick="router('creator')">${esc(cre.text)}</a></span></div>`:""}
+      </div>
+      <div class="card">
+        <div class="card-title"><h3>Minimum Protocol</h3><span class="sub">${mpPct}%</span></div>
+        <div class="pbar" style="margin-bottom:10px"><span style="width:${mpPct}%"></span></div>
+        <div class="checks">${minProtoHTML}</div>
+        <button class="btn btn-sm btn-block" style="margin-top:10px" onclick="openEveningReview()">${ic("edit")} Günü Kapat</button>
+      </div>
+    </div>
+  </div>`;
+}
+
 function bindGlobal(){
   // Ses motorunu ilk kullanıcı dokunuşunda aç (tarayıcı otomatik oynatma politikası)
   const unlockAudio=()=>{ SFX.unlock(); document.removeEventListener("pointerdown",unlockAudio); document.removeEventListener("keydown",unlockAudio); };
   document.addEventListener("pointerdown",unlockAudio); document.addEventListener("keydown",unlockAudio);
+  // V1.1 data-action delegation (Season · Creator · Minimum Protocol) — inline onclick yerine
+  const handleAction=(el)=>{
+    const a=el.getAttribute("data-action");
+    if(a==="season-tpl") createSeasonFromTemplate(el.dataset.tpl);
+    else if(a==="season-new") openSeasonModal();
+    else if(a==="season-edit") openSeasonModal(state.season);
+    else if(a==="season-complete") completeSeasonNow();
+    else if(a==="season-obj") toggleSeasonObjective(Number(el.dataset.i));
+    else if(a==="creator-new") openCreatorModal();
+    else if(a==="creator-open") openCreatorModal(state.creatorContent.find(c=>c.id===el.dataset.id));
+    else if(a==="creator-advance") advanceCreator(el.dataset.id);
+    else if(a==="creator-del") confirmModal("İçeriği Sil","Bu içerik kalıcı olarak silinecek.",()=>deleteCreator(el.dataset.id),{danger:true,yesLabel:"Sil"});
+    else if(a==="minproto") toggleMinProtocol(el.dataset.k);
+    else return false;
+    return true;
+  };
+  document.addEventListener("click",e=>{ const el=e.target.closest("[data-action]"); if(el){ e.stopPropagation(); handleAction(el); } });
+  document.addEventListener("keydown",e=>{ if(e.key!=="Enter"&&e.key!==" ")return; const el=e.target.closest("[data-action]"); if(el){ e.preventDefault(); handleAction(el); } });
   // Görev satırları (event delegation — dashboard + quests + modül panelleri)
   document.addEventListener("click",e=>{
     // Etiket rozetine tıklama -> o etikete göre filtrele
