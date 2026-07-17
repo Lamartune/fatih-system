@@ -1266,6 +1266,15 @@ const RENDERERS={
   achievements:renderAchievements, analytics:renderAnalytics, roadmap:renderRoadmap,
   settings:renderSettings, boss:renderBoss, rewind:renderRewind
 };
+// Modül görünümü -> hangi görev kategorisini gösterir/besler
+const VIEW_CATEGORY={ body:"body", nutrition:"nutrition", mind:"mind", career:"career",
+  wealth:"wealth", social:"social", home:"home", hobbies:"hobby", relationship:"relationship" };
+// Bir görünümü çiz + (modülse) ilgili görev panelini alta ekle
+function renderView(view){
+  RENDERERS[view]();
+  const cat=VIEW_CATEGORY[view];
+  if(cat){ const html=relatedTasksCard(cat); if(html){ const el=$("#view-"+view); if(el) el.insertAdjacentHTML("beforeend",html); } }
+}
 function router(view){
   if(!RENDERERS[view]) view="command";
   activeView=view;
@@ -1275,7 +1284,19 @@ function router(view){
   $$("#bottomNav button").forEach(n=>n.classList.toggle("on",n.dataset.view===view));
   $("#app").classList.remove("nav-open");
   $("#content").scrollTop=0;
-  try{ RENDERERS[view](); }catch(e){ console.error("Render hatası ("+view+"):",e); el.innerHTML=`<div class="empty">${ic("info")}<p>Bu bölüm yüklenirken sorun oluştu.</p></div>`; }
+  try{ renderView(view); }catch(e){ console.error("Render hatası ("+view+"):",e); el.innerHTML=`<div class="empty">${ic("info")}<p>Bu bölüm yüklenirken sorun oluştu.</p></div>`; }
+}
+// Kategoriye göre ilgili görevler paneli (modül sayfalarına eklenir)
+function relatedTasksCard(cat){
+  const list=state.tasks.filter(t=>t.category===cat);
+  const catLabel=(CONFIG.CATEGORIES.find(c=>c[0]===cat)||[])[1]||cat;
+  const primary=(CONFIG.CAT_STATS[cat]||["discipline"])[0];
+  const pName=(CONFIG.STAT_DEFS.find(d=>d[0]===primary)||[])[1]||primary;
+  const done=list.filter(t=>t.completed).length;
+  return `<div class="card" style="margin-top:16px"><div class="card-title"><h3>Bu Alandaki Görevler</h3>
+      <span class="sub">${done}/${list.length} · ${esc(pName)} ${state.stats[primary]||0}/100</span></div>
+    ${list.length?list.map(questRow).join(""):`<p class="sub">Bu kategoride görev yok. Aşağıdan ekleyebilirsin — tamamladığında ${esc(pName)} statı ve bu modül güncellenir.</p>`}
+    <button class="btn btn-sm btn-block" style="margin-top:10px" onclick="openTaskModal({category:'${cat}'})">${ic("plus")} ${esc(catLabel)} görevi ekle</button></div>`;
 }
 
 /* ---- Topbar güncelle ---- */
@@ -1390,6 +1411,7 @@ function afterTaskChange(){
   updateTopbar();
   if(activeView==="command") renderDashboard();
   else if(activeView==="quests") renderQuests();
+  else if(VIEW_CATEGORY[activeView]) renderView(activeView); // modül sayfası -> canlı güncelle
 }
 
 /* ---- ÖNERİ MOTORU (rule-based) ---- */
@@ -1454,6 +1476,7 @@ function questRow(t){
         ${t.time?`<span class="chip">${t.time}</span>`:""}
         ${t.type&&t.type!=="daily"?`<span class="chip">${esc(t.type)}</span>`:""}
         ${t.priority==="high"?`<span class="chip diff-boss">Yüksek</span>`:""}
+        ${t.tag?`<span class="chip" data-tagfilter="${esc(t.tag)}" style="cursor:pointer;color:var(--secondary)" title="Bu etikete göre filtrele">#${esc(t.tag)}</span>`:""}
       </div>
     </div>
     <div class="q-actions">
@@ -1463,7 +1486,7 @@ function questRow(t){
 }
 
 function openTaskModal(task){
-  const editing=!!task, t=task||{};
+  const editing=!!(task && task.id), t=task||{};
   formModal({
     title: editing?"Görevi Düzenle":"Yeni Görev",
     fields:[
@@ -1490,12 +1513,49 @@ function openTaskModal(task){
 }
 function deleteTask(id){ state.tasks=state.tasks.filter(t=>t.id!==id); afterTaskChange(); if(activeView==="quests") renderQuests(); toast("Silindi","Görev kaldırıldı","info"); }
 
+/* ---- Görev detay kartı (göreve tıklayınca açılır) ---- */
+function openTaskDetail(id){
+  const t=state.tasks.find(x=>x.id===id); if(!t) return;
+  const cat=CONFIG.CATEGORIES.find(c=>c[0]===t.category); const catLabel=cat?cat[1]:t.category;
+  const times=(t.history||[]).length;
+  const row=(k,v)=> v?`<div class="kv"><span class="k">${k}</span><span class="v">${v}</span></div>`:"";
+  openModal(`<div class="modal-head"><h3>${esc(t.title)}</h3><button class="x-btn" data-close aria-label="Kapat">${ic("x")}</button></div>
+    <div class="modal-body">
+      ${t.desc?`<p style="font-size:13.5px;margin-bottom:14px;line-height:1.6;color:var(--text-2)">${esc(t.desc)}</p>`:`<p class="sub" style="margin-bottom:14px">Açıklama eklenmemiş.</p>`}
+      <div class="q-meta" style="margin-bottom:14px">
+        <span class="chip diff-${t.difficulty}">${CONFIG.DIFF_LABEL[t.difficulty]||t.difficulty}</span>
+        <span class="pill-xp">+${t.xp} XP</span>
+        <span class="chip">${esc(catLabel)}</span>
+        <span class="chip">${esc(t.type||"daily")}</span>
+        ${t.priority==="high"?`<span class="chip diff-boss">Yüksek Öncelik</span>`:""}
+        ${t.tag?`<span class="chip" data-tagfilter="${esc(t.tag)}" style="cursor:pointer;color:var(--secondary)">#${esc(t.tag)}</span>`:""}
+      </div>
+      ${row("Durum", t.completed?'<span class="up">Tamamlandı</span>':'<span class="flat">Bekliyor</span>')}
+      ${row("Saat", t.time)}
+      ${row("Son tarih", t.due?fmtDate(t.due):"")}
+      ${row("Tahmini süre", t.estimate?t.estimate+" dk":"")}
+      ${row("Toplam tamamlanma", times?times+" kez":"")}
+      ${row("Son tamamlanma", t.completedAt?new Date(t.completedAt).toLocaleString("tr-TR"):"")}
+      ${row("Oluşturulma", t.createdAt?fmtDate(new Date(t.createdAt)):"")}
+      ${t.note?`<div style="margin-top:12px"><div class="sub" style="font-weight:600;color:var(--text)">Not</div><p class="sub" style="margin-top:4px;line-height:1.6">${esc(t.note)}</p></div>`:""}
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-danger" onclick="closeModal();confirmModal('Görevi Sil','Bu görev kalıcı olarak silinecek.',()=>deleteTask('${t.id}'),{danger:true,yesLabel:'Sil'})">${ic("trash")} Sil</button>
+      <button class="btn" onclick="closeModal();openTaskModal(state.tasks.find(x=>x.id==='${t.id}'))">${ic("edit")} Düzenle</button>
+      <button class="btn btn-primary" onclick="completeTask('${t.id}');closeModal()">${ic("check")} ${t.completed?"Geri Al":"Tamamla"}</button>
+    </div>`);
+}
+/* ---- Etikete göre dinamik filtre ---- */
+function applyTagFilter(tag){ if($("#overlay").classList.contains("open")) closeModal(); state._tagFilter=tag; state._filter="all"; state._hideDone=false; if(activeView!=="quests") router("quests"); else renderQuests(); toast("Etiket Filtresi","#"+tag+" görevleri gösteriliyor","info",2200); }
+function clearTagFilter(){ state._tagFilter=null; renderQuests(); }
+
 /* ---- Daily Quests görünümü ---- */
 function renderQuests(){
   state._filter=state._filter||"all"; state._search=state._search||"";
   const cats=[["all","Tümü"],...CONFIG.CATEGORIES];
   let list=state.tasks.slice();
   if(state._filter!=="all") list=list.filter(t=>t.category===state._filter);
+  if(state._tagFilter) list=list.filter(t=>t.tag===state._tagFilter);
   if(state._search){ const q=state._search.toLowerCase(); list=list.filter(t=>t.title.toLowerCase().includes(q)||(t.desc||"").toLowerCase().includes(q)||(t.tag||"").toLowerCase().includes(q)); }
   if(state._hideDone) list=list.filter(t=>!t.completed);
   // Sırala: tamamlanmamış+öncelik üstte
@@ -1504,8 +1564,15 @@ function renderQuests(){
 
   const activeCount=state.tasks.filter(t=>!t.completed).length;
   const doneToday=state.tasks.filter(t=>t.completed).length;
+  // Dinamik etiketler
+  const tags=[...new Set(state.tasks.map(t=>t.tag).filter(Boolean))].sort();
+  const tagRow = tags.length ? `<div class="filters" style="margin-top:-6px">
+      <span class="sub" style="align-self:center;font-size:11px">Etiketler:</span>
+      ${tags.map(tg=>`<span class="chip ${state._tagFilter===tg?"on":""}" data-tagpick="${esc(tg)}" style="cursor:pointer">#${esc(tg)}</span>`).join("")}
+      ${state._tagFilter?`<button class="btn btn-sm btn-ghost" onclick="clearTagFilter()">${ic("x")} Etiketi kaldır</button>`:""}
+    </div>` : "";
   $("#view-quests").innerHTML=`
-    <div class="view-head"><div><h1>Daily Quests</h1><p>${activeCount} aktif · ${doneToday} tamamlandı</p></div>
+    <div class="view-head"><div><h1>Daily Quests</h1><p>${activeCount} aktif · ${doneToday} tamamlandı${state._tagFilter?` · #${esc(state._tagFilter)}`:""}</p></div>
       <div class="vh-actions">
         <button class="btn btn-primary" onclick="openTaskModal()">${ic("plus")} Görev Ekle</button>
       </div></div>
@@ -1513,9 +1580,11 @@ function renderQuests(){
       <div class="seg" id="catSeg">${cats.map(([k,l])=>`<button class="${state._filter===k?"on":""}" data-cat="${k}">${l}</button>`).join("")}</div>
       <label class="field-check" style="margin-left:auto"><input type="checkbox" id="hideDone" ${state._hideDone?"checked":""}> Tamamlananları gizle</label>
     </div>
+    ${tagRow}
     <div id="questList">${list.length?list.map(questRow).join(""):emptyState("Bu filtrede görev yok. Yeni bir görev ekle.","quest")}</div>`;
   $("#catSeg").addEventListener("click",e=>{ const b=e.target.closest("[data-cat]"); if(b){ state._filter=b.dataset.cat; renderQuests(); } });
   $("#hideDone").onchange=e=>{ state._hideDone=e.target.checked; renderQuests(); };
+  $$("#view-quests [data-tagpick]").forEach(el=>el.onclick=()=>{ const tg=el.getAttribute("data-tagpick"); state._tagFilter=(state._tagFilter===tg?null:tg); renderQuests(); });
 }
 
 /* ---- Stat detay modalı ---- */
@@ -2273,19 +2342,34 @@ function renderBoss(){
       ${b.subtasks&&b.subtasks.length?`<div class="subtasks">${b.subtasks.map((s,i)=>`<div class="subtask ${s.done?"on":""}" onclick="toggleSubtask('${b.id}',${i})" style="cursor:pointer"><div class="sbox">${ic("check")}</div><span>${esc(s.title)}</span></div>`).join("")}</div>`:""}
       <div style="display:flex;gap:6px;margin-top:12px;flex-wrap:wrap">
         ${b.status!=="Tamamlandı"?`<button class="btn btn-sm btn-primary" onclick="completeBoss('${b.id}')">${ic("check")} Tamamla</button>`:""}
+        <button class="btn btn-sm" onclick="editBoss('${b.id}')">${ic("edit")} Düzenle</button>
         <button class="btn btn-sm btn-danger" onclick="deleteBoss('${b.id}')">${ic("trash")}</button></div></div>`; };
   $("#view-boss").innerHTML=`
     <div class="view-head"><div><h1>Boss Missions</h1><p>Uzun vadeli büyük hedefler</p></div>
       <div class="vh-actions"><button class="btn btn-primary" onclick="openBossModal()">${ic("plus")} Boss Mission</button></div></div>
     <div class="grid g-3">${bosses.length?bosses.map(card).join(""):emptyState("Boss mission yok. İlk büyük hedefini tanımla.","boss")}</div>`;
 }
-function openBossModal(){ formModal({ title:"Yeni Boss Mission", size:"lg",
-  fields:[{name:"title",label:"Ana hedef",type:"text",required:true},{name:"desc",label:"Açıklama",type:"textarea"},
-    {name:"deadline",label:"Hedef tarih",type:"date",half:true},{name:"reward",label:"Ödül",type:"text",half:true,placeholder:"Örn. yeni ekipman"},
-    {name:"subtasks",label:"Alt görevler (satır satır)",type:"textarea",placeholder:"Her satır bir alt görev"}],
-  onSubmit:(v)=>{ const subs=(v.subtasks||"").split("\n").map(s=>s.trim()).filter(Boolean).map(t=>({title:t,done:false}));
-    state.bossMissions.push({id:uid(),title:v.title,desc:v.desc,deadline:v.deadline,reward:v.reward,status:"Devam",progress:0,subtasks:subs,statBoost:["discipline"]});
-    saveState(); renderBoss(); toast("Boss Eklendi",v.title,"success"); } }); }
+function editBoss(id){ openBossModal(state.bossMissions.find(b=>b.id===id)); }
+function openBossModal(boss){
+  const editing=!!(boss && boss.id), b=boss||{};
+  formModal({ title:editing?"Boss Mission Düzenle":"Yeni Boss Mission", size:"lg",
+  fields:[{name:"title",label:"Ana hedef",type:"text",required:true,value:b.title},{name:"desc",label:"Açıklama",type:"textarea",value:b.desc},
+    {name:"deadline",label:"Hedef tarih",type:"date",half:true,value:b.deadline},{name:"reward",label:"Ödül",type:"text",half:true,value:b.reward,placeholder:"Örn. yeni ekipman"},
+    ...(editing?[{name:"status",label:"Durum",type:"select",options:["Devam","Duraklatıldı","Tamamlandı"],value:b.status||"Devam",half:true}]:[]),
+    {name:"subtasks",label:"Alt görevler (satır satır)",type:"textarea",value:(b.subtasks||[]).map(s=>s.title).join("\n"),placeholder:"Her satır bir alt görev",help:editing?"Var olan alt görevlerin tamamlanma durumu, adı aynı kalırsa korunur.":""}],
+  onSubmit:(v)=>{
+    const titles=(v.subtasks||"").split("\n").map(s=>s.trim()).filter(Boolean);
+    if(editing){
+      const prevDone={}; (b.subtasks||[]).forEach(s=>{ prevDone[s.title]=s.done; });
+      b.subtasks=titles.map(t=>({title:t,done:!!prevDone[t]}));
+      b.title=v.title; b.desc=v.desc; b.deadline=v.deadline; b.reward=v.reward;
+      if(v.status){ b.status=v.status; if(v.status==="Tamamlandı"){ b.progress=100; b.subtasks.forEach(s=>s.done=true); } }
+      toast("Güncellendi",b.title,"success");
+    } else {
+      state.bossMissions.push({id:uid(),title:v.title,desc:v.desc,deadline:v.deadline,reward:v.reward,status:"Devam",progress:0,subtasks:titles.map(t=>({title:t,done:false})),statBoost:["discipline"]});
+      toast("Boss Eklendi",v.title,"success");
+    }
+    saveState(); refreshStats(); renderBoss(); } }); }
 function toggleSubtask(id,i){ const b=state.bossMissions.find(x=>x.id===id); if(b&&b.subtasks[i]){ b.subtasks[i].done=!b.subtasks[i].done; if(bossProgress(b)>=100&&b.status!=="Tamamlandı"){completeBoss(id);return;} saveState(); if(activeView==="boss")renderBoss(); else renderDashboard(); } }
 function completeBoss(id){ const b=state.bossMissions.find(x=>x.id===id); if(!b)return; b.status="Tamamlandı"; b.progress=100; (b.subtasks||[]).forEach(s=>s.done=true); addXP(250,"Boss: "+b.title); notify("Boss Tamamlandı",b.title,"level"); saveState(); refreshStats(); evaluateAchievements(); updateTopbar(); showBossComplete(b); if(activeView==="boss")renderBoss(); }
 function deleteBoss(id){ state.bossMissions=state.bossMissions.filter(b=>b.id!==id); saveState(); renderBoss(); }
@@ -2755,14 +2839,20 @@ function bindGlobal(){
   // Ses motorunu ilk kullanıcı dokunuşunda aç (tarayıcı otomatik oynatma politikası)
   const unlockAudio=()=>{ SFX.unlock(); document.removeEventListener("pointerdown",unlockAudio); document.removeEventListener("keydown",unlockAudio); };
   document.addEventListener("pointerdown",unlockAudio); document.addEventListener("keydown",unlockAudio);
-  // Görev satırları (event delegation — dashboard + quests)
+  // Görev satırları (event delegation — dashboard + quests + modül panelleri)
   document.addEventListener("click",e=>{
+    // Etiket rozetine tıklama -> o etikete göre filtrele
+    const tagEl=e.target.closest("[data-tagfilter]");
+    if(tagEl){ applyTagFilter(tagEl.getAttribute("data-tagfilter")); return; }
     const q=e.target.closest(".quest[data-id]"); const actBtn=e.target.closest("[data-act]");
     if(q&&actBtn){ const id=q.dataset.id, act=actBtn.dataset.act;
       if(act==="toggle") completeTask(id,e);
       else if(act==="edit") openTaskModal(state.tasks.find(t=>t.id===id));
       else if(act==="del") confirmModal("Görevi Sil","Bu görev kalıcı olarak silinecek.",()=>deleteTask(id),{danger:true,yesLabel:"Sil"});
+      return;
     }
+    // Görev gövdesine tıklama -> detay kartı
+    if(q && !actBtn){ openTaskDetail(q.dataset.id); }
   });
   // Gün geçişi kontrolü (her 5 dk)
   setInterval(()=>{ const prev=state.progression.lastActiveKey; dayRollover(); if(prev!==state.progression.lastActiveKey){ saveState(); updateTopbar(); if(activeView==="command")renderDashboard(); } },300000);
